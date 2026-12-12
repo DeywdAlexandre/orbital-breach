@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ORBITAL BREACH — Atirador Tático Sci-Fi 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306101c'/%3E%3Cpolygon points='32,10 54,50 32,42 10,50' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/overlays.css" />
+</head>
+<body>
+  <div class="ob-app" id="appRoot">
+    <canvas id="gameCanvas"></canvas>
+    <canvas id="overlayCanvas"></canvas>
+
+    <!-- Initial 3D Asset Loading Screen -->
+    <div class="ob-loading-overlay" id="loadingOverlay">
+      <div class="ob-loading-box">
+        <div class="ob-loading-kicker">SISTEMA ORBITAL v3</div>
+        <h1 class="ob-loading-title">ORBITAL BREACH</h1>
+        <p class="ob-loading-sub" id="loadingStatusText">Carregando arsenal 3D...</p>
+        <div class="ob-loading-track">
+          <div class="ob-loading-fill" id="loadingBarFill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-game HUD -->
+    <div class="ob-hud hidden" id="hudLayer">
+      <div class="ob-hud-top">
+        <div class="ob-pill ob-sector-box">
+          <div class="ob-sector-row">
+            <span class="ob-sector-name" id="hudSectorLabel">Setor 1</span>
+            <span id="hudProgressText" class="ob-tabular">0%</span>
+          </div>
+          <div class="ob-progress-track">
+            <div class="ob-progress-fill" id="hudProgressFill"></div>
+          </div>
+        </div>
+
+        <div class="ob-pill ob-weapon-box">
+          <div class="ob-weapon-title" id="hudWeaponName">Rifle de Pulso</div>
+          <div class="ob-weapon-sub" id="hudDpsText">54 DPS</div>
+        </div>
+
+        <div class="ob-hud-actions">
+          <button type="button" class="ob-icon-btn" id="btnHudMute" aria-label="Alternar som" title="Som">🔊</button>
+          <button type="button" class="ob-icon-btn" id="btnHudPause" aria-label="Pausar jogo" title="Pausar">⏸</button>
+        </div>
+      </div>
+
+      <div class="ob-buff-strip" id="hudBuffStrip"></div>
+
+      <div class="ob-hud-spacer"></div>
+
+      <div class="ob-touch-hint hidden" id="touchHint">⇆ Deslize o dedo (ou mouse / A-D) para mover</div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <div class="ob-overlay hidden" id="menuOverlay">
+      <div class="ob-modal">
+        <div class="ob-header">
+          <div>
+            <h1 class="ob-title">ORBITAL BREACH</h1>
+            <p class="ob-subtitle">Puzzles táticos, multiplicadores e fogo pesado na ponte orbital</p>
+          </div>
+          <div class="ob-credits-badge" id="menuCreditsBadge">⚡ 0 Cr</div>
+        </div>
+
+        <div class="ob-section-bar">
+          <p class="ob-section-label">Selecione o Setor</p>
+          <span class="ob-boss-preview" id="menuBossPreview">Chefão: Sentinela Mk-I</span>
+        </div>
+        <div class="ob-sector-grid" id="sectorGrid"></div>
+
+        <p class="ob-section-label">Hangar de Melhorias</p>
+        <div class="ob-upgrade-grid" id="upgradeGrid"></div>
+
+        <button type="button" class="ob-primary-btn" id="btnStartMission">INICIAR MISSÃO</button>
+
+        <div class="ob-legend">
+          <span class="ob-legend-chip">🔵 Portões + / ×</span>
+          <span class="ob-legend-chip">🎯 Atire p/ Carregar</span>
+          <span class="ob-legend-chip">📦 Caixas de Arma</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div class="ob-overlay hidden" id="pauseOverlay">
+      <div class="ob-modal ob-modal-compact">
+        <h2 class="ob-result-title ob-text-cyan">MISSÃO PAUSADA</h2>
+        <p class="ob-subtitle ob-mb-16" id="pauseSectorInfo">Setor 1</p>
+        <div class="ob-btn-stack">
+          <button type="button" class="ob-primary-btn" id="btnResume">CONTINUAR</button>
+          <button type="button" class="ob-secondary-btn" id="btnRestartPause">Reiniciar Setor</button>
+          <button type="button" class="ob-secondary-btn" id="btnMenuPause">Voltar ao Hangar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Overlay (Victory / Defeat) -->
+    <div class="ob-overlay hidden" id="resultOverlay">
+      <div class="ob-modal ob-modal-compact">
+        <h2 class="ob-result-title" id="resultTitle">SETOR CONQUISTADO!</h2>
+        <div class="ob-result-stars" id="resultStars">★★★</div>
+        <p class="ob-subtitle ob-mb-8" id="resultSubtitle">Chefão neutralizado</p>
+
+        <div class="ob-stats-grid">
+          <div class="ob-stat-card">
+            <div class="ob-stat-val" id="resSquadVal">0</div>
+            <div class="ob-stat-lbl" id="resSquadLbl">Esquadrão</div>
+          </div>
+          <div class="ob-stat-card">
+            <div class="ob-stat-val" id="resKillsVal">0</div>
+            <div class="ob-stat-lbl">Abates</div>
+          </div>
+          <div class="ob-stat-card">
+            <div class="ob-stat-val ob-text-gold" id="resCreditsVal">+0</div>
+            <div class="ob-stat-lbl">Créditos</div>
+          </div>
+        </div>
+
+        <div class="ob-btn-stack">
+          <button type="button" class="ob-primary-btn" id="btnResultPrimary">PRÓXIMO SETOR</button>
+          <button type="button" class="ob-secondary-btn" id="btnResultSecondary">Voltar ao Hangar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
