@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v-mxmf2mbm";
+const CACHE_VERSION = "v-mxmg6xvc";
 const CACHE_NAME = `portal-arcade-3d-${CACHE_VERSION}`;
 
 const PRECACHE_PATHS = [

@@ -14,8 +14,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306101c'/%3E%3Cpolygon points='32,10 54,50 32,42 10,50' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <script type="module" crossorigin src="./assets/index-BAW5OUks.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CmCp8uZl.css">
+  <script type="module" crossorigin src="./assets/index-Hop9jAhZ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BhIA5OUy.css">
 </head>
 <body>
   <div class="ob-app" id="appRoot">
@@ -189,6 +189,7 @@
             <div class="mn-pill mn-crystal-pill" id="mnCrystalVal">💎 0</div>
           </div>
           <div class="mn-top-actions">
+            <button type="button" class="mn-btn-small mn-lab-btn" id="btnMineLab">🔬 Lab</button>
             <button type="button" class="mn-btn-small mn-map-btn" id="btnMineMap">🗺 Minas</button>
             <button type="button" class="mn-btn-small" id="btnMineMute" aria-label="Alternar som">🔊</button>
             <button type="button" class="mn-btn-small" id="btnMineToHub">⇄ Jogos</button>
@@ -210,8 +211,12 @@
             <div class="mn-mission-fill" id="mnMissionFill"></div>
           </div>
           <div class="mn-mission-bottom">
-            <span class="mn-mission-hint" id="mnMissionHint">Esgote todos os 4 veios para avançar.</span>
+            <span class="mn-mission-hint" id="mnMissionHint">Esgote todos os veios para avançar.</span>
             <button type="button" class="mn-advance-quick hidden" id="btnMineAdvanceQuick">PRÓXIMA MINA ▶</button>
+          </div>
+          <div class="mn-contract-row hidden" id="mnContractRow">
+            <span class="mn-contract-label" id="mnContractLabel">📋 Contrato</span>
+            <strong class="mn-contract-prog" id="mnContractProg">0/1</strong>
           </div>
         </div>
       </div>
@@ -255,6 +260,7 @@
       <div class="ob-overlay hidden" id="mineCompleteModal">
         <div class="ob-modal ob-modal-compact">
           <h2 class="ob-result-title" id="mnCompleteTitle" style="color:#34d399;">MINA ESGOTADA!</h2>
+          <div class="ob-result-stars" id="mnCompleteStars">★★★</div>
           <p class="ob-subtitle ob-mb-8" id="mnCompleteSub">100% da reserva mineral foi extraída e refinada.</p>
 
           <div class="mn-complete-grid">
@@ -298,6 +304,22 @@
           <div class="mn-map-checklist" id="mnMapChecklist"></div>
           <p class="ob-section-label" style="margin-top:10px;">Minas da Campanha</p>
           <div class="mn-map-list" id="mnMapList"></div>
+        </div>
+      </div>
+
+      <!-- Crystal Lab Modal -->
+      <div class="ob-overlay hidden" id="mineLabModal">
+        <div class="ob-modal">
+          <div class="ob-header">
+            <div>
+              <h2 class="ob-title" style="font-size:19px;">LABORATÓRIO DE CRISTAIS</h2>
+              <p class="ob-subtitle">Pesquisas permanentes válidas em todas as minas e expedições</p>
+            </div>
+            <button type="button" class="mn-modal-close" id="btnCloseMineLab" aria-label="Fechar laboratório">✕</button>
+          </div>
+
+          <div class="mn-lab-wallet" id="mnLabWallet"></div>
+          <div class="mn-map-list" id="mnLabList"></div>
         </div>
       </div>
     </div>
