@@ -9,7 +9,13 @@ const SCRATCH_DIR = "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_re
 const JOBS = [
   ["highway_segment.sculta", "sculta_highway_segment.glb", "sculta_highway_segment.png"],
   ["highway_pylon.sculta", "sculta_highway_pylon.glb", "sculta_highway_pylon.png"],
-  ["gate_portal.sculta", "sculta_gate_portal.glb", "sculta_gate_portal.png"]
+  ["gate_portal.sculta", "sculta_gate_portal.glb", "sculta_gate_portal.png"],
+  ["mine_headframe.sculta", "sculta_mine_headframe.glb", "sculta_mine_headframe.png"],
+  ["mine_elevator.sculta", "sculta_mine_elevator.glb", "sculta_mine_elevator.png"],
+  ["mine_drill.sculta", "sculta_mine_drill.glb", "sculta_mine_drill.png"],
+  ["mine_cart.sculta", "sculta_mine_cart.glb", "sculta_mine_cart.png"],
+  ["mine_refinery.sculta", "sculta_mine_refinery.glb", "sculta_mine_refinery.png"],
+  ["mine_pickaxe.sculta", "sculta_mine_pickaxe.glb", "sculta_mine_pickaxe.png"]
 ];
 
 for (const [srcFile, glbName, pngName] of JOBS) {

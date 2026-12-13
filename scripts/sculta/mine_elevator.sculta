@@ -1,0 +1,56 @@
+# Industrial armored mining elevator cage (Z-up, base z0=0, 2.1m x 1.56m x 2.55m)
+_base_floor = box(2.10, 1.56, 0.22, z0=0) | bevel(vertical, 0.06)
+_post_fl = box(0.16, 0.16, 1.98) | move(-0.94, -0.68, 1.18)
+_post_fr = box(0.16, 0.16, 1.98) | move(0.94, -0.68, 1.18)
+_post_bl = box(0.16, 0.16, 1.98) | move(-0.94, 0.68, 1.18)
+_post_br = box(0.16, 0.16, 1.98) | move(0.94, 0.68, 1.18)
+
+_rail_l1 = box(0.08, 1.38, 0.10) | move(-0.96, 0, 0.92)
+_rail_l2 = box(0.08, 1.38, 0.10) | move(-0.96, 0, 1.54)
+_rail_r1 = box(0.08, 1.38, 0.10) | move(0.96, 0, 0.92)
+_rail_r2 = box(0.08, 1.38, 0.10) | move(0.96, 0, 1.54)
+_rail_b1 = box(1.90, 0.08, 0.10) | move(0, 0.70, 0.92)
+_rail_b2 = box(1.90, 0.08, 0.10) | move(0, 0.70, 1.54)
+
+_roof = box(2.16, 1.62, 0.20) | bevel(top_rim, 0.05) | move(0, 0, 2.14)
+_roof_rib = box(1.62, 1.24, 0.12) | bevel(vertical, 0.04) | move(0, 0, 2.26)
+
+cage_frame = _base_floor
+  | add(_post_fl)
+  | add(_post_fr)
+  | add(_post_bl)
+  | add(_post_br)
+  | add(_rail_l1)
+  | add(_rail_l2)
+  | add(_rail_r1)
+  | add(_rail_r2)
+  | add(_rail_b1)
+  | add(_rail_b2)
+  | add(_roof)
+  | add(_roof_rib)
+  | mat("elevator_yellow", color=(0.90, 0.64, 0.12), metallic=0.68, roughness=0.34)
+
+# Inner beveled ore hopper bin
+ore_hopper = box(1.56, 1.14, 0.68)
+  | bevel(vertical, 0.08)
+  | shell(0.08, open_top=true)
+  | move(0, 0, 0.52)
+  | mat("elevator_hopper", color=(0.18, 0.22, 0.28), metallic=0.84, roughness=0.34)
+
+# Top central hoist shackle & cable clevis
+_bracket = box(0.58, 0.36, 0.22) | bevel(vertical, 0.04) | move(0, 0, 2.38)
+_ring = torus(0.18, 0.052, segs=24) | rot(90, 0, 0) | move(0, 0, 2.58)
+top_shackle = _bracket
+  | add(_ring)
+  | mat("elevator_steel", color=(0.66, 0.72, 0.80), metallic=0.90, roughness=0.22)
+
+# Front LED work lamp bar (on -Y facing Three.js camera)
+lamp_bar = box(1.26, 0.10, 0.11)
+  | move(0, -0.78, 2.02)
+  | mat("elevator_lamp", color=(1.0, 0.90, 0.62), metallic=0.1, roughness=0.2, emissive=(1.0, 0.88, 0.55), emissive_strength=2.4)
+
+# Faceted dynamic ore load mesh (scaled vertically in Three.js)
+ore_fill = box(1.30, 0.90, 0.44)
+  | bevel(top_rim, 0.12)
+  | move(0, 0, 0.48)
+  | mat("elevator_ore", color=(0.96, 0.76, 0.22), metallic=0.55, roughness=0.32, emissive=(0.85, 0.55, 0.10), emissive_strength=0.45)

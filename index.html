@@ -3,29 +3,70 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>ORBITAL BREACH — Atirador Tático Sci-Fi 3D</title>
+  <title>Portal Arcade 3D — ORBITAL BREACH & DEEP CORE TYCOON</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306101c'/%3E%3Cpolygon points='32,10 54,50 32,42 10,50' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles/main.css" />
   <link rel="stylesheet" href="./styles/overlays.css" />
+  <link rel="stylesheet" href="./styles/hub.css" />
+  <link rel="stylesheet" href="./styles/mine.css" />
 </head>
 <body>
   <div class="ob-app" id="appRoot">
     <canvas id="gameCanvas"></canvas>
     <canvas id="overlayCanvas"></canvas>
 
-    <!-- Initial 3D Asset Loading Screen -->
-    <div class="ob-loading-overlay" id="loadingOverlay">
+    <!-- Portal / Seletor de Jogos -->
+    <div class="hub-overlay hidden" id="hubOverlay">
+      <div class="hub-shell">
+        <header class="hub-hero">
+          <div class="hub-kicker">PORTAL ARCADE 3D · TOUCH &amp; DESKTOP</div>
+          <h1 class="hub-title">ESCOLHA SEU JOGO</h1>
+          <p class="hub-sub">Motores WebGL com peças Sculta 3D e progresso salvo automaticamente</p>
+        </header>
+
+        <div class="hub-grid">
+          <article class="hub-card orbital">
+            <div>
+              <div class="hub-card-top">
+                <span class="hub-badge">Atirador Tático</span>
+                <span class="hub-icon">🚀</span>
+              </div>
+              <h2 class="hub-card-title">ORBITAL BREACH</h2>
+              <p class="hub-card-desc">Multiplique seu esquadrão nos portões matemáticos, equipe armas pesadas e derrote chefões na ponte orbital.</p>
+            </div>
+            <div class="hub-stats-row" id="hubOrbitalStats"></div>
+            <button type="button" class="hub-play-btn" id="btnPlayOrbital">JOGAR ORBITAL BREACH</button>
+          </article>
+
+          <article class="hub-card mine">
+            <div>
+              <div class="hub-card-top">
+                <span class="hub-badge">Idle Tycoon 3D</span>
+                <span class="hub-icon">⛏️</span>
+              </div>
+              <h2 class="hub-card-title">DEEP CORE TYCOON</h2>
+              <p class="hub-card-desc">Escave poços do Carvão ao Núcleo Quântico, evolua o elevador central, brocas, vagonetes e contrate gerentes.</p>
+            </div>
+            <div class="hub-stats-row" id="hubMineStats"></div>
+            <button type="button" class="hub-play-btn" id="btnPlayMine">JOGAR DEEP CORE TYCOON</button>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dynamic 3D Asset Loading Screen -->
+    <div class="ob-loading-overlay hidden" id="loadingOverlay">
       <div class="ob-loading-box">
-        <div class="ob-loading-kicker">SISTEMA ORBITAL v3</div>
-        <h1 class="ob-loading-title">ORBITAL BREACH</h1>
-        <p class="ob-loading-sub" id="loadingStatusText">Carregando arsenal 3D...</p>
+        <div class="ob-loading-kicker" id="loadingKickerText">PORTAL 3D</div>
+        <h1 class="ob-loading-title" id="loadingTitleText">CARREGANDO</h1>
+        <p class="ob-loading-sub" id="loadingStatusText">Preparando modelos 3D...</p>
         <div class="ob-loading-track">
           <div class="ob-loading-fill" id="loadingBarFill"></div>
         </div>
       </div>
     </div>
 
-    <!-- In-game HUD -->
+    <!-- ORBITAL BREACH: In-game HUD -->
     <div class="ob-hud hidden" id="hudLayer">
       <div class="ob-hud-top">
         <div class="ob-pill ob-sector-box">
@@ -50,13 +91,11 @@
       </div>
 
       <div class="ob-buff-strip" id="hudBuffStrip"></div>
-
       <div class="ob-hud-spacer"></div>
-
       <div class="ob-touch-hint hidden" id="touchHint">⇆ Deslize o dedo (ou mouse / A-D) para mover</div>
     </div>
 
-    <!-- Main Menu Overlay -->
+    <!-- ORBITAL BREACH: Main Menu Overlay -->
     <div class="ob-overlay hidden" id="menuOverlay">
       <div class="ob-modal">
         <div class="ob-header">
@@ -64,7 +103,10 @@
             <h1 class="ob-title">ORBITAL BREACH</h1>
             <p class="ob-subtitle">Puzzles táticos, multiplicadores e fogo pesado na ponte orbital</p>
           </div>
-          <div class="ob-credits-badge" id="menuCreditsBadge">⚡ 0 Cr</div>
+          <div class="ob-header-right">
+            <button type="button" class="ob-hub-pill-btn" id="btnOrbitalToHub">⇄ Jogos</button>
+            <div class="ob-credits-badge" id="menuCreditsBadge">⚡ 0 Cr</div>
+          </div>
         </div>
 
         <div class="ob-section-bar">
@@ -86,7 +128,7 @@
       </div>
     </div>
 
-    <!-- Pause Overlay -->
+    <!-- ORBITAL BREACH: Pause Overlay -->
     <div class="ob-overlay hidden" id="pauseOverlay">
       <div class="ob-modal ob-modal-compact">
         <h2 class="ob-result-title ob-text-cyan">MISSÃO PAUSADA</h2>
@@ -95,11 +137,12 @@
           <button type="button" class="ob-primary-btn" id="btnResume">CONTINUAR</button>
           <button type="button" class="ob-secondary-btn" id="btnRestartPause">Reiniciar Setor</button>
           <button type="button" class="ob-secondary-btn" id="btnMenuPause">Voltar ao Hangar</button>
+          <button type="button" class="ob-secondary-btn" id="btnHubPause">⇄ Trocar de Jogo</button>
         </div>
       </div>
     </div>
 
-    <!-- Result Overlay (Victory / Defeat) -->
+    <!-- ORBITAL BREACH: Result Overlay -->
     <div class="ob-overlay hidden" id="resultOverlay">
       <div class="ob-modal ob-modal-compact">
         <h2 class="ob-result-title" id="resultTitle">SETOR CONQUISTADO!</h2>
@@ -124,6 +167,56 @@
         <div class="ob-btn-stack">
           <button type="button" class="ob-primary-btn" id="btnResultPrimary">PRÓXIMO SETOR</button>
           <button type="button" class="ob-secondary-btn" id="btnResultSecondary">Voltar ao Hangar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEEP CORE TYCOON: UI Root -->
+    <div class="mn-root hidden" id="mineUiRoot">
+      <div class="mn-top-bar">
+        <div class="mn-stats-cluster">
+          <div class="mn-pill mn-cash-pill" id="mnCashVal">$25</div>
+          <div class="mn-pill mn-rate-pill" id="mnRateVal">+$0/s</div>
+          <div class="mn-pill mn-crystal-pill" id="mnCrystalVal">💎 0</div>
+        </div>
+        <div class="mn-top-actions">
+          <button type="button" class="mn-btn-small" id="btnMineMute" aria-label="Alternar som">🔊</button>
+          <button type="button" class="mn-btn-small" id="btnMineToHub">⇄ Jogos</button>
+        </div>
+      </div>
+
+      <div class="mn-mid-controls">
+        <div class="mn-mgr-strip" id="mnMgrStrip"></div>
+        <div class="mn-nav-stack">
+          <button type="button" class="mn-nav-btn" id="btnMineTop" aria-label="Ir para superfície" title="Superfície">⬆</button>
+          <button type="button" class="mn-nav-btn" id="btnMineBottom" aria-label="Ir para o fundo" title="Poço mais fundo">⬇</button>
+        </div>
+      </div>
+
+      <div class="mn-bottom-dock">
+        <div class="mn-drawer hidden" id="mineDrawer">
+          <button type="button" class="mn-drawer-close" id="btnMineCloseDrawer" aria-label="Fechar painel">✕</button>
+          <div class="mn-drawer-body" id="mineDrawerBody"></div>
+        </div>
+
+        <nav class="mn-tab-bar" aria-label="Controles da Mina">
+          <button type="button" class="mn-tab-btn" data-tab="shafts">⛏ Poços</button>
+          <button type="button" class="mn-tab-btn" data-tab="elevator">🛗 Elevador</button>
+          <button type="button" class="mn-tab-btn" data-tab="parts">🔧 Peças</button>
+          <button type="button" class="mn-tab-btn" data-tab="managers">👷 Gerentes</button>
+        </nav>
+      </div>
+
+      <!-- Offline Earnings Modal -->
+      <div class="ob-overlay hidden" id="mineOfflineModal">
+        <div class="ob-modal ob-modal-compact">
+          <h2 class="ob-result-title" style="color:#fbbf24;">TURNO CONCLUÍDO!</h2>
+          <p class="ob-subtitle ob-mb-8">Sua equipe continuou escavando enquanto você esteve fora:</p>
+          <div class="ob-stat-card" style="margin-bottom:14px;">
+            <div class="ob-stat-val ob-text-gold" id="mnOfflineAmount">$0</div>
+            <div class="ob-stat-lbl">Produção Offline</div>
+          </div>
+          <button type="button" class="ob-primary-btn" id="btnClaimOffline">COLETAR LUCRO</button>
         </div>
       </div>
     </div>

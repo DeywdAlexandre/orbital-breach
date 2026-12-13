@@ -1,0 +1,14 @@
+# Hand-held forged steel mining pickaxe (grip origin at Z=0, head at Z=0.58)
+_shaft = cyl(0.030, 0.74, segs=12) | move(0, 0, 0.32)
+_pommel = cyl(0.042, 0.07, segs=12) | move(0, 0, -0.02)
+handle = _shaft
+  | add(_pommel)
+  | mat("pickaxe_wood", color=(0.48, 0.28, 0.14), metallic=0.05, roughness=0.72)
+
+_socket = box(0.14, 0.10, 0.11) | bevel(vertical, 0.02) | move(0, 0, 0.60)
+_spike_l = cone(0.046, 0.008, 0.24, segs=12) | rot(0, -90, 0) | move(-0.18, 0, 0.59)
+_blade_r = cone(0.052, 0.010, 0.24, segs=12) | rot(0, 90, 0) | move(0.18, 0, 0.59)
+pick_head = _socket
+  | add(_spike_l)
+  | add(_blade_r)
+  | mat("pickaxe_steel", color=(0.74, 0.80, 0.86), metallic=0.92, roughness=0.22)

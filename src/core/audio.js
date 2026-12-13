@@ -111,5 +111,33 @@ export const audio = {
     [320, 240, 170].forEach((f, i) => {
       this.tone(f, f * 0.85, 0.2, "sawtooth", 0.07, i * 0.12);
     });
+  },
+
+  playPickaxe() {
+    if (!this.canPlay("pickaxe", 75)) return;
+    this.tone(620, 240, 0.045, "triangle", 0.04);
+  },
+
+  playCash() {
+    if (!this.canPlay("cash", 90)) return;
+    this.tone(784, 1046, 0.07, "sine", 0.055, 0);
+    this.tone(1046, 1318, 0.09, "triangle", 0.05, 0.05);
+  },
+
+  playUpgrade() {
+    if (!this.canPlay("mineUpg", 80)) return;
+    this.tone(440, 660, 0.08, "triangle", 0.07, 0);
+    this.tone(660, 880, 0.11, "sine", 0.065, 0.045);
+  },
+
+  playElevatorDing() {
+    if (!this.canPlay("elevDing", 600)) return;
+    this.tone(880, 890, 0.14, "sine", 0.045);
+  },
+
+  playManagerPower() {
+    if (!this.canPlay("mgrPower", 250)) return;
+    this.tone(392, 587, 0.10, "triangle", 0.075, 0);
+    this.tone(587, 987, 0.16, "triangle", 0.08, 0.08);
   }
 };

@@ -7,8 +7,13 @@ const MODELS_DIR = path.join(ROOT, "public", "assets", "models");
 const VFX_DIR = path.join(ROOT, "public", "assets", "vfx");
 
 const TINY = "https://raw.githubusercontent.com/guyz/tinystrike/main/assets/models";
-const Q_CYBER = "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/cyberpunk_pack";
-const Q_SCIFI = "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/modular_sci_fi";
+const Q_BASE = "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb";
+const Q_CYBER = `${Q_BASE}/cyberpunk_pack`;
+const Q_SCIFI = `${Q_BASE}/modular_sci_fi`;
+const Q_MEN = `${Q_BASE}/modular_men`;
+const Q_NATURE = `${Q_BASE}/nature_pack`;
+const Q_RPG = `${Q_BASE}/rpg_items_pack`;
+const Q_SURVIVAL = `${Q_BASE}/survival_pack`;
 
 const MODELS = [
   ["soldier.glb", `${TINY}/soldier_ct.glb`],
@@ -25,7 +30,15 @@ const MODELS = [
   ["sign_neon.glb", `${Q_CYBER}/Sign_1.glb`],
   ["antenna.glb", `${Q_CYBER}/Antenna_2.glb`],
   ["floor_tile.glb", `${Q_SCIFI}/FloorTile_Basic.glb`],
-  ["laser_emitter.glb", `${Q_SCIFI}/Props_Laser.glb`]
+  ["laser_emitter.glb", `${Q_SCIFI}/Props_Laser.glb`],
+  ["mine_worker.glb", `${Q_MEN}/Worker.glb`],
+  ["mine_rock_1.glb", `${Q_NATURE}/Rock_1.glb`],
+  ["mine_rock_2.glb", `${Q_NATURE}/Rock_2.glb`],
+  ["mine_crystal_1.glb", `${Q_RPG}/Crystal1.glb`],
+  ["mine_crystal_2.glb", `${Q_RPG}/Crystal3.glb`],
+  ["mine_ingots.glb", `${Q_RPG}/Gold_Ingots.glb`],
+  ["mine_chest.glb", `${Q_RPG}/Chest_Ingots.glb`],
+  ["mine_torch.glb", `${Q_SURVIVAL}/WoodenTorch_Fire.glb`]
 ];
 
 const VFX_FILES = [

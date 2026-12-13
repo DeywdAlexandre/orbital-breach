@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { BRIDGE_HALF_W } from "../config/constants.js";
+import { resizeSharedRenderer } from "./webgl.js";
 
 export const canvas = document.getElementById("gameCanvas");
 export const overlayCanvas = document.getElementById("overlayCanvas");
@@ -12,15 +13,24 @@ export const threeCam = new THREE.PerspectiveCamera(48, 16 / 9, 0.25, 220);
 
 const projVec = new THREE.Vector3();
 const lookTarget = new THREE.Vector3();
-let activeRenderer = null;
+const resizeListeners = new Set();
 
 function clampVal(v, lo, hi) {
   return v < lo ? lo : (v > hi ? hi : v);
 }
 
-export function attachRendererCameraTarget(renderer) {
-  activeRenderer = renderer;
+export function attachRendererCameraTarget() {
   resizeCanvas();
+}
+
+export function registerResizeListener(fn) {
+  resizeListeners.add(fn);
+  return () => resizeListeners.delete(fn);
+}
+
+export function clearOverlay2d() {
+  overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+  overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 }
 
 export function resizeCanvas() {
@@ -50,11 +60,8 @@ export function resizeCanvas() {
   }
 
   threeCam.updateProjectionMatrix();
-
-  if (activeRenderer) {
-    activeRenderer.setPixelRatio(view.dpr);
-    activeRenderer.setSize(view.w, view.h, false);
-  }
+  resizeSharedRenderer(view.w, view.h, view.dpr);
+  resizeListeners.forEach((fn) => fn(view));
 }
 
 export function syncThreeCamera() {

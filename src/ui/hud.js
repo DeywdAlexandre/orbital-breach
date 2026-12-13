@@ -14,9 +14,17 @@ let selectedRunMode = save.unlockedSector;
 let touchHintTimer = null;
 let startMissionHook = null;
 let resumeResetTimerHook = null;
+let openHubHook = null;
 
 export function getSelectedRunMode() {
   return selectedRunMode;
+}
+
+export function hideOrbitalUi() {
+  hudLayer.classList.add("hidden");
+  menuOverlay.classList.add("hidden");
+  pauseOverlay.classList.add("hidden");
+  resultOverlay.classList.add("hidden");
 }
 
 export function setAppMode(next) {
@@ -249,9 +257,10 @@ export function showDefeatModal() {
   setAppMode("defeat");
 }
 
-export function initUi({ onStartMission, onResumeResetTimer }) {
+export function initUi({ onStartMission, onResumeResetTimer, onOpenHub }) {
   startMissionHook = onStartMission;
   resumeResetTimerHook = onResumeResetTimer;
+  openHubHook = onOpenHub;
 
   document.getElementById("btnStartMission").addEventListener("click", () => {
     if (startMissionHook) startMissionHook(selectedRunMode);
@@ -270,6 +279,18 @@ export function initUi({ onStartMission, onResumeResetTimer }) {
   document.getElementById("btnMenuPause").addEventListener("click", () => {
     setAppMode("menu");
   });
+  const btnOrbitalToHub = document.getElementById("btnOrbitalToHub");
+  if (btnOrbitalToHub) {
+    btnOrbitalToHub.addEventListener("click", () => {
+      if (openHubHook) openHubHook();
+    });
+  }
+  const btnHubPause = document.getElementById("btnHubPause");
+  if (btnHubPause) {
+    btnHubPause.addEventListener("click", () => {
+      if (openHubHook) openHubHook();
+    });
+  }
   document.getElementById("btnResultPrimary").addEventListener("click", () => {
     const act = document.getElementById("btnResultPrimary").dataset.action;
     if (!startMissionHook) return;

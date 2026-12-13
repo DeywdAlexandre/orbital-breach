@@ -1,0 +1,395 @@
+/* DEEP CORE TYCOON — Industrial 3D Mining HUD & Drawers */
+.mn-root {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.mn-root.hidden {
+  display: none;
+}
+
+.mn-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top)) 10px 0;
+  pointer-events: none;
+}
+
+.mn-top-bar > * {
+  pointer-events: auto;
+}
+
+.mn-stats-cluster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.mn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: rgba(9, 17, 29, 0.88);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mn-cash-pill {
+  border-color: rgba(16, 185, 129, 0.46);
+  color: #34d399;
+  font-size: 14px;
+}
+
+.mn-rate-pill {
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+.mn-crystal-pill {
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.36);
+}
+
+.mn-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mn-btn-small {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(9, 17, 29, 0.88);
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Middle Rail Controls (Top/Bottom Jump + Active Manager Chips) */
+.mn-mid-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 10px 8px;
+  flex: 1 1 auto;
+  pointer-events: none;
+}
+
+.mn-mgr-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.mn-quick-mgr {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(9, 17, 29, 0.88);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mn-quick-mgr.ready {
+  border-color: #10b981;
+  color: #6ee7b7;
+  background: rgba(6, 78, 59, 0.9);
+}
+
+.mn-quick-mgr.active {
+  border-color: #fbbf24;
+  color: #fef08a;
+  background: rgba(120, 53, 15, 0.9);
+}
+
+.mn-nav-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.mn-nav-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: rgba(9, 17, 29, 0.9);
+  color: #fcd34d;
+  font-size: 16px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Bottom Dock: Drawer + 4 Tabs */
+.mn-bottom-dock {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 8px max(8px, env(safe-area-inset-bottom));
+  gap: 6px;
+  pointer-events: none;
+}
+
+.mn-drawer {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 43dvh;
+  background: linear-gradient(175deg, rgba(13, 22, 37, 0.95), rgba(8, 14, 24, 0.97));
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  border-radius: 14px;
+  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+.mn-drawer.hidden {
+  display: none;
+}
+
+.mn-drawer-close {
+  position: absolute;
+  top: 7px;
+  right: 12px;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.9);
+  color: #cbd5e1;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.mn-drawer-body {
+  padding: 10px 12px 10px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.mn-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 38px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fcd34d;
+}
+
+#mineOfflineModal {
+  pointer-events: auto;
+}
+
+.mn-mult-bar {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.mn-mult-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.85);
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mn-mult-btn.active {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fef08a;
+}
+
+.mn-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mn-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: rgba(19, 30, 48, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.mn-card.unlock-card {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(6, 52, 42, 0.45);
+}
+
+.mn-card.prestige-card {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(12, 36, 58, 0.65);
+}
+
+.mn-card-info {
+  min-width: 0;
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+
+.mn-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.mn-lvl {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.mn-card-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mn-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.mn-pip {
+  width: 9px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.mn-pip.on {
+  background: #fbbf24;
+}
+
+.mn-buy-btn {
+  min-width: 84px;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: #032219;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mn-buy-btn strong {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.mn-buy-btn.part,
+.mn-buy-btn.mgr {
+  background: linear-gradient(135deg, #d97706, #fbbf24);
+  color: #1f1202;
+}
+
+.mn-buy-btn.prestige {
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  color: #041b2c;
+}
+
+.mn-buy-btn:disabled {
+  background: rgba(51, 65, 85, 0.65);
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.mn-tab-bar {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mn-tab-btn {
+  min-height: 46px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(9, 17, 29, 0.92);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mn-tab-btn.active {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.25), rgba(18, 28, 46, 0.96));
+  color: #fef08a;
+}
+
+@media (max-width: 440px) {
+  .mn-pill {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .mn-cash-pill {
+    font-size: 13px;
+  }
+  .mn-tab-btn {
+    font-size: 10px;
+  }
+}

@@ -1,0 +1,30 @@
+# Industrial surface rail minecart (Z-up, base z0=0, 1.54m x 0.96m x 1.04m)
+_flange_l = cyl(0.20, 0.03, segs=20, axis=y) | move(0, 0.04, 0)
+_wheel_l = cyl(0.16, 0.09, segs=20, axis=y) | add(_flange_l) | move(-0.44, -0.39, 0.20)
+_axle = cyl(0.048, 0.84, segs=12, axis=y) | move(-0.44, 0, 0.20)
+_pair_f = _axle | add(_wheel_l) | add(_wheel_l | mirror(y))
+
+wheels = _pair_f
+  | add(_pair_f | mirror(x))
+  | mat("cart_wheels", color=(0.45, 0.50, 0.58), metallic=0.88, roughness=0.28)
+
+chassis = box(1.44, 0.78, 0.14)
+  | bevel(vertical, 0.04)
+  | move(0, 0, 0.30)
+  | mat("cart_chassis", color=(0.16, 0.20, 0.26), metallic=0.80, roughness=0.40)
+
+_tub = box(1.48, 0.94, 0.62)
+  | bevel(vertical, 0.09)
+  | shell(0.07, open_top=true)
+  | move(0, 0, 0.66)
+_rib_l = box(0.09, 0.99, 0.44) | move(-0.34, 0, 0.64)
+_rib_r = box(0.09, 0.99, 0.44) | move(0.34, 0, 0.64)
+cart_body = _tub
+  | add(_rib_l)
+  | add(_rib_r)
+  | mat("cart_amber_steel", color=(0.86, 0.58, 0.14), metallic=0.72, roughness=0.32)
+
+cargo_mound = box(1.18, 0.70, 0.36)
+  | bevel(top_rim, 0.14)
+  | move(0, 0, 0.76)
+  | mat("cart_cargo", color=(0.96, 0.76, 0.22), metallic=0.55, roughness=0.35, emissive=(0.85, 0.52, 0.08), emissive_strength=0.4)

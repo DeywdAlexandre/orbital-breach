@@ -1,21 +1,10 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { attachRendererCameraTarget, canvas } from "../core/camera.js";
+import { attachRendererCameraTarget } from "../core/camera.js";
+import { getSharedEnvTexture, getSharedRenderer } from "../core/webgl.js";
 import { assets } from "./assetLoader.js";
 
 export function createSceneSetup() {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: true,
-    powerPreference: "high-performance",
-    alpha: false
-  });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
+  const renderer = getSharedRenderer();
   attachRendererCameraTarget(renderer);
 
   const scene = new THREE.Scene();
@@ -23,10 +12,8 @@ export function createSceneSetup() {
   scene.fog = new THREE.FogExp2(0x06101c, 0.0072);
 
   // Subtle metallic PBR reflections for Sculta chamfered armor models
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = getSharedEnvTexture();
   scene.environmentIntensity = 0.55;
-  pmrem.dispose();
 
   const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x16243a, 1.25);
   scene.add(hemi);

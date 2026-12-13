@@ -1,4 +1,5 @@
 import { BRIDGE_HALF_W, MAX_PLAYER_X } from "../config/constants.js";
+import { isOrbitalActive } from "./appRouter.js";
 import { audio } from "../core/audio.js";
 import { canvas, getBridgePixelWidthAtPlayer, view } from "../core/camera.js";
 import { clamp, getAppMode, state } from "../game/state.js";
@@ -9,6 +10,7 @@ let lastPointerX = 0;
 
 export function initInput({ onPause, onResume, onStart }) {
   window.addEventListener("keydown", (e) => {
+    if (!isOrbitalActive()) return;
     keysDown[e.code] = true;
     const mode = getAppMode();
     if (mode === "playing" && (e.code === "Escape" || e.code === "KeyP")) {
@@ -31,14 +33,14 @@ export function initInput({ onPause, onResume, onStart }) {
 
   canvas.addEventListener("pointerdown", (e) => {
     audio.init();
-    if (getAppMode() !== "playing") return;
+    if (!isOrbitalActive() || getAppMode() !== "playing") return;
     activeTouchId = e.pointerId;
     lastPointerX = e.clientX;
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
 
   canvas.addEventListener("pointermove", (e) => {
-    if (getAppMode() !== "playing") return;
+    if (!isOrbitalActive() || getAppMode() !== "playing") return;
 
     if (e.pointerType === "mouse") {
       if (activeTouchId === e.pointerId) {
