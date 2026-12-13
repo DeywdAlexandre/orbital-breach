@@ -146,5 +146,17 @@ export const audio = {
     this.tone(523.25, 587.33, 0.10, "triangle", 0.075, 0);
     this.tone(659.25, 783.99, 0.12, "triangle", 0.08, 0.08);
     this.tone(1046.5, 1174.66, 0.18, "sine", 0.085, 0.17);
+  },
+
+  playBlast() {
+    if (!this.canPlay("blast", 260)) return;
+    this.tone(155, 42, 0.28, "sawtooth", 0.10, 0);
+    this.tone(92, 28, 0.26, "triangle", 0.09, 0.02);
+  },
+
+  playGeode() {
+    if (!this.canPlay("geode", 180)) return;
+    this.tone(987.77, 1318.51, 0.09, "sine", 0.075, 0);
+    this.tone(1318.51, 1760.0, 0.14, "triangle", 0.08, 0.06);
   }
 };

@@ -27,9 +27,10 @@ export function renderHubStats() {
   const mineStats = document.getElementById("hubMineStats");
   if (mineStats) {
     const m = getMineHubSummary();
+    const mineLabel = m.isAbyssal ? `Abismo ${m.abyssDepth}` : `Mina ${m.currentMineNum}/${m.campaignMines}`;
     mineStats.innerHTML = `
-      <span class="hub-stat-chip">Mina ${m.currentMineNum}/${m.totalMines}</span>
-      <span class="hub-stat-chip">Concluídas ${m.completedCount}/${m.totalMines}</span>
+      <span class="hub-stat-chip">${mineLabel}</span>
+      <span class="hub-stat-chip">★ ${m.totalStars}/${m.maxCampaignStars}</span>
       <span class="hub-stat-chip">💎 ${m.crystals}</span>
     `;
   }

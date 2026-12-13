@@ -60,6 +60,15 @@ export function initMineInput({ onOpenTab, onRefreshUi }) {
       return;
     }
 
+    for (let i = 0; i < mineHitTargets.geodes.length; i++) {
+      const gRect = mineHitTargets.geodes[i];
+      if (hitTestRect(gRect, px, py)) {
+        tapShaft(gRect.idx);
+        onRefreshUi();
+        return;
+      }
+    }
+
     for (let i = 0; i < mineHitTargets.shafts.length; i++) {
       const shRect = mineHitTargets.shafts[i];
       if (hitTestRect(shRect, px, py)) {

@@ -124,6 +124,25 @@ function buildShaftBay(idx, mine) {
   rockWall.receiveShadow = true;
   faceGroup.add(rockWall);
 
+  // Geological armored seam slab shown on Granito / Camada Blindada layers
+  const armorSeam = new THREE.Group();
+  const seamMat = new THREE.MeshStandardMaterial({
+    color: 0x262936,
+    metalness: 0.84,
+    roughness: 0.34,
+    emissive: 0xf43f5e,
+    emissiveIntensity: 0.6
+  });
+  const seamPlate = new THREE.Mesh(new THREE.BoxGeometry(0.18, SHAFT_SPACING - 0.75, 2.55), seamMat);
+  seamPlate.position.set(-0.04, SHAFT_SPACING * 0.5 - 0.22, -0.10);
+  const seamRibTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 2.62), seamMat);
+  seamRibTop.position.set(-0.04, 2.75, -0.05);
+  const seamRibBot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 2.62), seamMat);
+  seamRibBot.position.set(-0.04, 1.05, -0.05);
+  armorSeam.add(seamPlate, seamRibTop, seamRibBot);
+  armorSeam.visible = false;
+  faceGroup.add(armorSeam);
+
   const rockChunk = cloneMineModel(idx % 2 === 0 ? "mine_rock_1" : "mine_rock_2");
   if (rockChunk) {
     rockChunk.position.set(-0.08, 0, -0.20);
@@ -145,6 +164,35 @@ function buildShaftBay(idx, mine) {
     crystal.rotation.z = 0.42;
     faceGroup.add(crystal);
   }
+
+  // Rare pulsing cyan/magenta geode crystal cluster
+  const geodeMesh = new THREE.Group();
+  const geodeCore = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.42, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 2.3,
+      metalness: 0.3,
+      roughness: 0.18
+    })
+  );
+  const geodeSpike = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.26, 0),
+    new THREE.MeshStandardMaterial({
+      color: 0xe879f9,
+      emissive: 0xd946ef,
+      emissiveIntensity: 1.9,
+      metalness: 0.3,
+      roughness: 0.2
+    })
+  );
+  geodeSpike.position.set(-0.18, 0.24, 0.12);
+  geodeSpike.rotation.z = 0.6;
+  geodeMesh.add(geodeCore, geodeSpike);
+  geodeMesh.position.set(-0.34, 1.55, 0.55);
+  geodeMesh.visible = false;
+  faceGroup.add(geodeMesh);
 
   const depletedStrip = new THREE.Mesh(
     new THREE.BoxGeometry(0.14, 2.5, 0.24),
@@ -206,6 +254,9 @@ function buildShaftBay(idx, mine) {
     neonStrip,
     ribs,
     faceGroup,
+    armorSeam,
+    seamMat,
+    geodeMesh,
     crystal,
     depletedStrip,
     chuteOreMound,
@@ -222,12 +273,12 @@ export function createShaftsView(scene, vfxTextures) {
   const group = new THREE.Group();
   scene.add(group);
 
-  // Left framing earth wall outside elevator shaft
+  // Left framing earth wall outside elevator shaft (tall enough for 8+ deep shafts)
   const leftRockWall = new THREE.Mesh(
-    new THREE.BoxGeometry(5.6, 86, 4.2),
+    new THREE.BoxGeometry(5.6, 120, 4.2),
     new THREE.MeshStandardMaterial({ color: 0x1e1d1c, roughness: 0.94 })
   );
-  leftRockWall.position.set(-6.5, -43, -0.4);
+  leftRockWall.position.set(-6.5, -58, -0.4);
   group.add(leftRockWall);
 
   // Locked "next shaft" solid bedrock preview slab below deepest unlocked shaft
@@ -360,7 +411,7 @@ export function createShaftsView(scene, vfxTextures) {
           }
         }
 
-        // Move rock face & update crystal depletion state
+        // Move rock face & update crystal / armor seam / rare geode state
         bv.faceGroup.position.x = faceX + shakeX;
         if (bv.crystal) {
           bv.crystal.visible = !simSh.depleted;
@@ -369,6 +420,30 @@ export function createShaftsView(scene, vfxTextures) {
             bv.crystal.scale.setScalar(cScale);
           }
         }
+
+        const layer = simSh.rockLayer;
+        const showSeam = !simSh.depleted && layer && layer.zoneKey !== "common";
+        bv.armorSeam.visible = Boolean(showSeam);
+        if (showSeam) {
+          if (simSh.seismicTimer > 0) {
+            bv.seamMat.emissive.setHex(0xf97316);
+            bv.seamMat.emissiveIntensity = 1.6 + Math.sin(mineSim.elapsed * 10) * 0.6;
+          } else if (layer.isBlocked) {
+            bv.seamMat.emissive.setHex(layer.zoneKey === "bedrock" ? 0xf43f5e : 0xf59e0b);
+            bv.seamMat.emissiveIntensity = 1.1 + Math.sin(mineSim.elapsed * 5) * 0.45;
+          } else {
+            bv.seamMat.emissive.setHex(0x64748b);
+            bv.seamMat.emissiveIntensity = 0.18;
+          }
+        }
+
+        bv.geodeMesh.visible = Boolean(simSh.geodeActive);
+        if (simSh.geodeActive) {
+          bv.geodeMesh.rotation.y += dt * 2.6;
+          bv.geodeMesh.rotation.z = Math.sin(mineSim.elapsed * 4) * 0.25;
+          bv.geodeMesh.scale.setScalar(1 + Math.sin(mineSim.elapsed * 6) * 0.12);
+        }
+
         bv.depletedStrip.visible = Boolean(simSh.depleted);
 
         // Chute ore mound indicator
@@ -390,7 +465,15 @@ export function createShaftsView(scene, vfxTextures) {
           bv.augerPivot.rotation.x = simSh.drillSpin;
         }
         if (bv.coreGlowMesh && bv.coreGlowMesh.material) {
-          if (simSh.depleted) {
+          if (simSh.overheated) {
+            bv.coreGlowMesh.material.color.setHex(0xf43f5e);
+            bv.coreGlowMesh.material.emissive.setHex(0xf43f5e);
+            bv.coreGlowMesh.material.emissiveIntensity = 2.0 + Math.sin(mineSim.elapsed * 18) * 1.4;
+          } else if (simSh.seismicTimer > 0) {
+            bv.coreGlowMesh.material.color.setHex(0xfb923c);
+            bv.coreGlowMesh.material.emissive.setHex(0xf97316);
+            bv.coreGlowMesh.material.emissiveIntensity = 3.4;
+          } else if (simSh.depleted) {
             bv.coreGlowMesh.material.color.setHex(0x34d399);
             bv.coreGlowMesh.material.emissive.setHex(0x10b981);
             bv.coreGlowMesh.material.emissiveIntensity = 0.85;
@@ -403,7 +486,7 @@ export function createShaftsView(scene, vfxTextures) {
 
         // Bay dynamic light follows the excavation face
         bv.bayLight.position.x = Math.max(2.2, faceX - 1.35);
-        bv.bayLight.color.setHex(simSh.depleted ? 0x34d399 : bv.st.emissiveHex);
+        bv.bayLight.color.setHex(simSh.depleted ? 0x34d399 : (simSh.geodeActive ? 0x38bdf8 : bv.st.emissiveHex));
         bv.bayLight.intensity = simSh.depleted ? 1.45 : (bv.st.beamStyle === "hitech" ? 2.8 : 2.1);
 
         // Workers

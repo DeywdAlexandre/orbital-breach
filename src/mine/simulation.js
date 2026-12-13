@@ -1,21 +1,27 @@
 import { audio } from "../core/audio.js";
 import {
+  CAMPAIGN_MINE_COUNT,
   CART_END_X,
   CART_START_X,
   CHUTE_X,
+  LAB_DEFS,
   MANAGER_DEFS,
-  MINES,
   PARTS_DEFS,
   ROCK_FACE_START_X,
   SHAFT_SPACING,
   calcUpgradeBatch,
+  formatKg,
   formatMoney,
   getElevatorStats,
+  getLabBonuses,
+  getLabCost,
   getManagerHireCost,
   getMineDef,
   getMineTotalReserveKg,
   getPartCost,
+  getSeismicConfig,
   getShaftFaceX,
+  getShaftRockLayer,
   getShaftStats,
   getWarehouseStats,
   prestigeMultiplier
@@ -50,7 +56,8 @@ export const mineSim = {
   cashPerSec: 0,
   recentCashBucket: 0,
   recentCashTimer: 0,
-  pendingCompletionModal: false
+  pendingCompletionModal: false,
+  lastClearStars: 0
 };
 
 registerSimFlushHook(() => {
@@ -60,6 +67,7 @@ registerSimFlushHook(() => {
     mineSave.shaftRemainingKg[i] = Math.max(0, sh.remainingKg);
     mineSave.shaftStoredKg[i] = Math.max(0, sh.storedKg);
     mineSave.shaftCleared[i] = Boolean(sh.cleared);
+    mineSave.shaftGeodeStage[i] = Math.max(0, Math.min(2, sh.geodeStage || 0));
   }
   mineSave.surfaceOreKg = Math.max(0, mineSim.surfaceOreKg);
   mineSave.surfaceOreValue = mineSave.surfaceOreKg > 0 ? Math.max(0, mineSim.surfaceOreValue) : 0;
@@ -89,8 +97,119 @@ function makeCart(slot) {
   };
 }
 
+export function addCrystalFragments(count) {
+  const add = Math.max(0, Math.floor(Number(count) || 0));
+  if (add <= 0) return;
+  mineSave.crystalFragments = (mineSave.crystalFragments || 0) + add;
+  while (mineSave.crystalFragments >= 5) {
+    mineSave.crystalFragments -= 5;
+    mineSave.crystals += 1;
+    audio.playShaftClear();
+    pushMinePopup(2.0, -3.0, 0.8, "💎 +1 CRISTAL FORMADO!", "#7dd3fc");
+  }
+}
+
+function ensureActiveContract() {
+  if (mineSave.mineCompletedNow) {
+    mineSave.contract = null;
+    return;
+  }
+  if (mineSave.contract) return;
+
+  const mine = getMineDef(mineSave.currentMineIdx);
+  const unlockedCount = mineSave.shafts.length;
+  let remainingTotal = 0;
+  let activeNotDepleted = 0;
+  for (let i = 0; i < mine.shafts.length; i++) {
+    const rem = i < unlockedCount
+      ? (mineSim.shafts[i] ? mineSim.shafts[i].remainingKg : (mineSave.shaftRemainingKg[i] ?? mine.shafts[i].reserveKg))
+      : mine.shafts[i].reserveKg;
+    remainingTotal += rem;
+    if (i < unlockedCount && rem > 0.05) activeNotDepleted++;
+  }
+  if (remainingTotal <= 1) return;
+
+  const activeShaftIdx = Math.max(0, unlockedCount - 1);
+  const refShaft = mine.shafts[activeShaftIdx];
+  const canUpgrade =
+    mineSave.shafts.some((lvl, idx) => lvl < mine.caps.shaftLvl && (mineSim.shafts[idx] ? !mineSim.shafts[idx].depleted : true)) ||
+    mineSave.elevatorLevel < mine.caps.elevLvl ||
+    mineSave.warehouseLevel < mine.caps.whLvl;
+
+  const candidates = [];
+  if (remainingTotal >= 40) {
+    const rawKg = Math.round(refShaft.reserveKg * 0.42);
+    const targetKg = Math.max(25, Math.min(Math.round(remainingTotal * 0.72), rawKg));
+    candidates.push({
+      type: "deliver_kg",
+      label: `Refinar ${formatKg(targetKg)}`,
+      target: targetKg
+    });
+  }
+  if (canUpgrade) {
+    candidates.push({
+      type: "upgrade",
+      label: "Fazer 3 melhorias",
+      target: 3
+    });
+  }
+  if (remainingTotal >= 75) {
+    candidates.push({
+      type: "geode",
+      label: "Quebrar 1 geodo raro",
+      target: 1
+    });
+  }
+  if (activeNotDepleted > 0) {
+    candidates.push({
+      type: "clear_shaft",
+      label: "Esgotar 1 veio",
+      target: 1
+    });
+  }
+
+  if (candidates.length === 0) return;
+  const pick = candidates[mineSave.contractsDone % candidates.length];
+  const rewardCash = Math.max(
+    45,
+    Math.round(Math.max(refShaft.clearBonus * 0.55, mine.starterCash * 2.1) * prestigeMultiplier(mineSave.crystals))
+  );
+
+  mineSave.contract = {
+    type: pick.type,
+    label: pick.label,
+    target: pick.target,
+    progress: 0,
+    rewardCash,
+    rewardFragments: 2
+  };
+}
+
+function progressContract(type, amount = 1) {
+  const c = mineSave.contract;
+  if (!c || c.type !== type || mineSave.mineCompletedNow) return;
+  c.progress = Math.min(c.target, c.progress + amount);
+  if (c.progress >= c.target) {
+    const reward = c.rewardCash;
+    const frags = c.rewardFragments || 2;
+    mineSave.cash += reward;
+    mineSave.mineEarnedCash += reward;
+    mineSave.lifetimeCash += reward;
+    mineSave.contractsDone += 1;
+    mineSave.contract = null;
+    addCrystalFragments(frags);
+    audio.playShaftClear();
+    pushMinePopup(2.2, -1.6, 0.7, `📋 CONTRATO! +${formatMoney(reward)} +${frags}✦`, "#fbbf24");
+    ensureActiveContract();
+    persistMineSave();
+  }
+}
+
 export function syncSimWithSave(forceRefresh = false) {
   const mine = getMineDef(mineSave.currentMineIdx);
+  const lab = getLabBonuses(mineSave);
+  const drillTier = mineSave.parts?.drill || 0;
+
   if (forceRefresh) {
     mineSim.shafts = [];
     mineSim.surfaceOreKg = Math.max(0, mineSave.surfaceOreKg || 0);
@@ -112,6 +231,7 @@ export function syncSimWithSave(forceRefresh = false) {
       const progress = Math.max(0, Math.min(1, 1 - rem / maxReserveKg));
       const faceX = getShaftFaceX(progress);
       const depleted = rem <= 0.001;
+      const geodeStage = Math.max(0, Math.min(2, Math.floor(Number(mineSave.shaftGeodeStage?.[i]) || 0)));
       mineSim.shafts[i] = {
         idx: i,
         y: -(i + 1) * SHAFT_SPACING,
@@ -128,6 +248,14 @@ export function syncSimWithSave(forceRefresh = false) {
         drillSpeedFactor: depleted ? 0 : 1,
         wallShake: 0,
         tapBoostTimer: 0,
+        geodeStage,
+        geodeActive: false,
+        geodeTimer: 0,
+        seismicTimer: 0,
+        heat: 0,
+        overheated: false,
+        overheatTimer: 0,
+        rockLayer: getShaftRockLayer(st, progress, drillTier, false, lab.penetrationBonus),
         workers: []
       };
     }
@@ -150,15 +278,17 @@ export function syncSimWithSave(forceRefresh = false) {
   if (mineSim.carts.length > wh.cartCount) {
     mineSim.carts.length = wh.cartCount;
   }
+
+  ensureActiveContract();
 }
 
 export function pushMinePopup(wx, wy, wz, text, color = "#fbbf24") {
-  if (mineSim.popups.length > 26) mineSim.popups.shift();
-  mineSim.popups.push({ wx, wy, wz, text, color, life: 1.05, maxLife: 1.05 });
+  if (mineSim.popups.length > 28) mineSim.popups.shift();
+  mineSim.popups.push({ wx, wy, wz, text, color, life: 1.1, maxLife: 1.1 });
 }
 
 export function pushMineEvent(type, x, y, z, color) {
-  if (mineSim.events.length > 36) return;
+  if (mineSim.events.length > 40) return;
   mineSim.events.push({ type, x, y, z, color });
 }
 
@@ -186,6 +316,11 @@ function extractFromShaft(sh, st, stats, wantedKg) {
   if (sh.remainingKg === 0 && !sh.cleared) {
     sh.depleted = true;
     sh.cleared = true;
+    sh.geodeActive = false;
+    sh.geodeTimer = 0;
+    sh.heat = 0;
+    sh.overheated = false;
+    sh.overheatTimer = 0;
     mineSave.shaftCleared[sh.idx] = true;
     const clearBonus = Math.round(st.clearBonus * prestigeMultiplier(mineSave.crystals));
     mineSave.cash += clearBonus;
@@ -194,6 +329,7 @@ function extractFromShaft(sh, st, stats, wantedKg) {
     audio.playShaftClear();
     pushMineEvent("gold", sh.faceX - 0.3, sh.y + 1.1, 0.25, 0x34d399);
     pushMinePopup(sh.faceX - 0.8, sh.y + 2.35, 0.45, `✓ VEIO ESGOTADO! +${formatMoney(clearBonus)}`, "#34d399");
+    progressContract("clear_shaft", 1);
     persistMineSave();
   }
   return taken;
@@ -202,6 +338,8 @@ function extractFromShaft(sh, st, stats, wantedKg) {
 function updateShafts(dt) {
   const mine = getMineDef(mineSave.currentMineIdx);
   const mgrShaft = mineSim.managers.shaft.active > 0;
+  const lab = getLabBonuses(mineSave);
+  const drillTier = mineSave.parts?.drill || 0;
 
   for (let i = 0; i < mineSim.shafts.length; i++) {
     const sh = mineSim.shafts[i];
@@ -212,20 +350,59 @@ function updateShafts(dt) {
     sh.visualFaceX += (sh.faceX - sh.visualFaceX) * Math.min(1, dt * 8.5);
     if (sh.wallShake > 0) sh.wallShake = Math.max(0, sh.wallShake - dt * 4.5);
     if (sh.tapBoostTimer > 0) sh.tapBoostTimer = Math.max(0, sh.tapBoostTimer - dt);
+    if (sh.seismicTimer > 0) sh.seismicTimer = Math.max(0, sh.seismicTimer - dt);
 
-    const boost = sh.tapBoostTimer > 0 ? 2.2 : 1.0;
+    if (sh.overheated) {
+      sh.overheatTimer = Math.max(0, sh.overheatTimer - dt);
+      sh.heat = Math.max(0, (sh.overheatTimer / 4.5) * 100);
+      if (sh.overheatTimer <= 0) {
+        sh.overheated = false;
+        sh.heat = 0;
+      }
+    } else if (sh.heat > 0) {
+      sh.heat = Math.max(0, sh.heat - dt * 18);
+    }
+
+    sh.rockLayer = getShaftRockLayer(st, sh.progress, drillTier, sh.seismicTimer > 0, lab.penetrationBonus);
+
     const dropX = CHUTE_X + 0.55;
     const swingX = Math.max(CHUTE_X + 0.95, sh.faceX - 1.15);
-    const walkSpd = (2.2 + Math.min(1.6, stats.lvl * 0.04)) * boost;
+    const walkSpd = 2.2 + Math.min(1.6, stats.lvl * 0.04);
 
     if (!sh.depleted) {
-      sh.drillSpeedFactor += (1 - sh.drillSpeedFactor) * Math.min(1, dt * 6.0);
-      sh.drillSpin += dt * (4.5 + Math.min(8, stats.lvl * 0.15)) * (mgrShaft ? 1.8 : 1.0) * boost * sh.drillSpeedFactor;
+      const hardMult = sh.rockLayer.hardnessMult * (sh.seismicTimer > 0 ? 1.45 : 1.0);
+      const tapMult = sh.tapBoostTimer > 0 && !sh.overheated ? 1.75 : 1.0;
+      const boost = hardMult * tapMult;
+
+      sh.drillSpeedFactor += (Math.max(0.28, hardMult) - sh.drillSpeedFactor) * Math.min(1, dt * 6.0);
+      sh.drillSpin += dt * (4.5 + Math.min(8, stats.lvl * 0.15)) * (mgrShaft ? 1.75 : 1.0) * tapMult * sh.drillSpeedFactor;
 
       const drillTaken = extractFromShaft(sh, st, stats, stats.kgPerSec * 0.42 * boost * dt);
       if (drillTaken > 0) {
         sh.storedKg += drillTaken;
         sh.storedValue += drillTaken * stats.unitVal;
+      }
+
+      if (sh.rockLayer.isBlocked && Math.random() < dt * 2.2) {
+        pushMineEvent("spark", sh.faceX - 0.18, sh.y + 0.95, 0.15, 0xf43f5e);
+      }
+
+      // Geode spawn milestones
+      if (!sh.depleted && !sh.geodeActive && sh.geodeStage < 2) {
+        const milestone = sh.geodeStage === 0 ? 0.35 : 0.72;
+        if (sh.progress >= milestone) {
+          sh.geodeStage += 1;
+          mineSave.shaftGeodeStage[i] = sh.geodeStage;
+          sh.geodeActive = true;
+          sh.geodeTimer = 20 + lab.geodeDurBonus;
+          audio.playGeode();
+          pushMineEvent("spark", sh.faceX - 0.3, sh.y + 1.5, 0.4, 0x38bdf8);
+          pushMinePopup(sh.faceX - 0.9, sh.y + 2.45, 0.45, "💠 GEODO RARO! TOQUE!", "#7dd3fc");
+        }
+      }
+      if (sh.geodeActive) {
+        sh.geodeTimer = Math.max(0, sh.geodeTimer - dt);
+        if (sh.geodeTimer <= 0) sh.geodeActive = false;
       }
 
       for (let wIdx = 0; wIdx < sh.workers.length; wIdx++) {
@@ -244,13 +421,13 @@ function updateShafts(dt) {
           }
         } else if (w.phase === "mining") {
           w.x += (stopX - w.x) * Math.min(1, dt * 6.0);
-          w.timer += dt * (mgrShaft ? 1.7 : 1.0) * boost;
-          w.stride += dt * 11 * boost;
-          if (Math.random() < dt * 2.4 * boost) {
-            pushMineEvent("spark", sh.faceX - 0.18, sh.y + 0.95, 0.15, st.emissiveHex);
+          w.timer += dt * (mgrShaft ? 1.65 : 1.0) * boost;
+          w.stride += dt * 11 * Math.max(0.55, hardMult) * tapMult;
+          if (Math.random() < dt * 2.2 * tapMult) {
+            pushMineEvent("spark", sh.faceX - 0.18, sh.y + 0.95, 0.15, sh.rockLayer.isBlocked ? 0xfb7185 : st.emissiveHex);
           }
           if (w.timer >= 1.35) {
-            const wanted = (stats.kgPerSec * 0.58 * 2.6) / sh.workers.length;
+            const wanted = (stats.kgPerSec * 0.58 * 2.6 * hardMult) / sh.workers.length;
             const got = extractFromShaft(sh, st, stats, wanted);
             if (got > 0) {
               w.carryKg = got;
@@ -276,6 +453,7 @@ function updateShafts(dt) {
     } else {
       sh.drillSpeedFactor = Math.max(0, sh.drillSpeedFactor - dt * 1.8);
       sh.drillSpin += dt * (4.5 + Math.min(8, stats.lvl * 0.15)) * sh.drillSpeedFactor;
+      sh.geodeActive = false;
 
       for (let wIdx = 0; wIdx < sh.workers.length; wIdx++) {
         const w = sh.workers[wIdx];
@@ -471,11 +649,12 @@ function updateCarts(dt) {
       c.wheelAngle -= wh.cartSpeed * dt * 2.5;
       if (c.x >= CART_END_X) {
         c.x = CART_END_X;
+        const deliveredLoad = c.loadKg;
         const earned = Math.max(1, Math.round(c.loadValue * wh.saleMult));
         mineSave.cash += earned;
         mineSave.mineEarnedCash += earned;
         mineSave.lifetimeCash += earned;
-        mineSave.deliveredKg = Math.min(totalReserve, mineSave.deliveredKg + c.loadKg);
+        mineSave.deliveredKg = Math.min(totalReserve, mineSave.deliveredKg + deliveredLoad);
         mineSim.recentCashBucket += earned;
         c.loadKg = 0;
         c.loadValue = 0;
@@ -483,6 +662,7 @@ function updateCarts(dt) {
         audio.playCash();
         pushMinePopup(CART_END_X + 0.6, 2.35, 0.4, `+${formatMoney(earned)}`, "#34d399");
         pushMineEvent("gold", CART_END_X + 0.8, 1.9, 0.2, 0xfbbf24);
+        progressContract("deliver_kg", deliveredLoad);
       }
     } else {
       c.x -= wh.cartSpeed * 1.15 * dt;
@@ -498,7 +678,6 @@ function updateCarts(dt) {
 export function getMineMissionStatus() {
   const mineIdx = mineSave.currentMineIdx;
   const mine = getMineDef(mineIdx);
-  const totalMines = MINES.length;
   const totalShafts = mine.shafts.length;
   const unlockedCount = mineSave.shafts.length;
   const totalReserveKg = getMineTotalReserveKg(mineIdx);
@@ -544,19 +723,22 @@ export function getMineMissionStatus() {
     mineSave.mineCompletedNow ||
     (unlockedCount === totalShafts && depletedCount === totalShafts && inTransitKg <= 0.15)
   );
-  const hasNextMine = mineIdx + 1 < totalMines;
+  const nextMineDef = getMineDef(mineIdx + 1);
 
   let nextActionText = "";
   if (isComplete) {
-    nextActionText = hasNextMine
-      ? `Mina 100% concluída! Avance para a Mina ${mineIdx + 2}.`
-      : "Campanha 100% concluída! Todas as minas foram esgotadas.";
+    nextActionText = `Mina concluída! Avance para ${nextMineDef.isAbyssal ? nextMineDef.name : `a Mina ${nextMineDef.id}`}.`;
   } else if (isFreeUnlockAvailable) {
     nextActionText = `Veios esgotados! Libere o Poço ${nextShaft.id} gratuitamente.`;
   } else if (nextShaft && mineSave.cash >= nextShaft.unlockCost) {
     nextActionText = `Escave o Poço ${nextShaft.id} (${nextShaft.oreName}) por ${formatMoney(nextShaft.unlockCost)}!`;
   } else if (depletedCount < unlockedCount) {
-    nextActionText = `Esgote os poços ativos (${depletedCount}/${unlockedCount} concluídos).`;
+    const blocked = mineSim.shafts.find((s) => !s.depleted && s.rockLayer?.isBlocked);
+    if (blocked) {
+      nextActionText = `Poço ${blocked.idx + 1} em ${blocked.rockLayer.zoneName}: evolua Broca T${blocked.rockLayer.reqTier} ou use 🧨!`;
+    } else {
+      nextActionText = `Esgote os poços ativos (${depletedCount}/${unlockedCount} concluídos).`;
+    }
   } else if (inTransitKg > 0.15) {
     nextActionText = "Aguardando entrega final do minério à refinaria...";
   } else {
@@ -566,7 +748,7 @@ export function getMineMissionStatus() {
   return {
     mine,
     mineIdx,
-    totalMines,
+    totalMines: CAMPAIGN_MINE_COUNT,
     unlockedCount,
     totalShafts,
     depletedCount,
@@ -579,7 +761,8 @@ export function getMineMissionStatus() {
     nextShaft,
     effectiveUnlockCost,
     isComplete,
-    hasNextMine,
+    hasNextMine: true,
+    nextMineDef,
     nextActionText
   };
 }
@@ -589,6 +772,20 @@ export function updateMineSim(dt) {
   mineSim.elapsed += dt;
   if (!mineSave.mineCompletedNow) {
     mineSave.mineElapsedSec += dt;
+  }
+
+  const seismicCfg = getSeismicConfig(mineSave);
+  if (mineSave.seismicCharges < seismicCfg.maxCharges) {
+    if (mineSave.seismicCooldown <= 0) {
+      mineSave.seismicCooldown = seismicCfg.cooldownSec;
+    }
+    mineSave.seismicCooldown -= dt;
+    if (mineSave.seismicCooldown <= 0) {
+      mineSave.seismicCharges = Math.min(seismicCfg.maxCharges, mineSave.seismicCharges + 1);
+      mineSave.seismicCooldown = mineSave.seismicCharges < seismicCfg.maxCharges ? seismicCfg.cooldownSec : 0;
+    }
+  } else {
+    mineSave.seismicCooldown = 0;
   }
 
   updateManagers(dt);
@@ -629,17 +826,21 @@ export function updateMineSim(dt) {
         c.loadValue = 0;
       }
 
+      const metGoal = mineSave.contractsDone >= 2 || mineSave.mineElapsedSec <= mine.targetSec;
+      const stars = 1 + (metGoal ? 1 : 0) + (!mineSave.usedBailout && metGoal ? 1 : 0);
+      mineSave.mineStars[mineSave.currentMineIdx] = Math.max(mineSave.mineStars[mineSave.currentMineIdx] || 0, stars);
+      mineSim.lastClearStars = stars;
+
       mineSave.deliveredKg = status.totalReserveKg;
       mineSave.mineCompletedNow = true;
+      mineSave.contract = null;
       if (!mineSave.mineRewardClaimed) {
         mineSave.crystals += mine.rewardCrystals;
         if (!mineSave.completedMines.includes(mineSave.currentMineIdx)) {
           mineSave.completedMines.push(mineSave.currentMineIdx);
           mineSave.completedMines.sort((a, b) => a - b);
         }
-        if (mineSave.currentMineIdx + 1 < MINES.length && mineSave.unlockedMineIdx < mineSave.currentMineIdx + 1) {
-          mineSave.unlockedMineIdx = mineSave.currentMineIdx + 1;
-        }
+        mineSave.unlockedMineIdx = Math.max(mineSave.unlockedMineIdx, mineSave.currentMineIdx + 1);
         mineSave.mineRewardClaimed = true;
       }
       mineSim.pendingCompletionModal = true;
@@ -649,27 +850,118 @@ export function updateMineSim(dt) {
   }
 }
 
+export function triggerSeismicBlast(shaftIdx = -1) {
+  if (mineSave.seismicCharges <= 0) return false;
+  const mine = getMineDef(mineSave.currentMineIdx);
+
+  let targetIdx = shaftIdx;
+  if (targetIdx < 0 || targetIdx >= mineSim.shafts.length || mineSim.shafts[targetIdx]?.depleted) {
+    targetIdx = -1;
+    for (let i = mineSim.shafts.length - 1; i >= 0; i--) {
+      if (!mineSim.shafts[i].depleted && mineSim.shafts[i].rockLayer?.isBlocked) {
+        targetIdx = i;
+        break;
+      }
+    }
+    if (targetIdx === -1) {
+      for (let i = mineSim.shafts.length - 1; i >= 0; i--) {
+        if (!mineSim.shafts[i].depleted) {
+          targetIdx = i;
+          break;
+        }
+      }
+    }
+  }
+
+  if (targetIdx === -1) return false;
+  const sh = mineSim.shafts[targetIdx];
+  const st = mine.shafts[targetIdx];
+  if (!sh || !st || sh.depleted || sh.remainingKg <= 0) return false;
+
+  const cfg = getSeismicConfig(mineSave);
+  const stats = getShaftStats(mineSave, targetIdx, mineSim.managers.shaft.active > 0);
+  mineSave.seismicCharges -= 1;
+  if (mineSave.seismicCooldown <= 0) {
+    mineSave.seismicCooldown = cfg.cooldownSec;
+  }
+
+  sh.seismicTimer = cfg.buffDurSec;
+  sh.wallShake = 1.4;
+  sh.overheated = false;
+  sh.overheatTimer = 0;
+  sh.heat = 0;
+
+  const wanted = Math.max(12, sh.maxReserveKg * cfg.blastPct);
+  const got = extractFromShaft(sh, st, stats, wanted);
+  if (got > 0) {
+    sh.storedKg += got;
+    sh.storedValue += got * stats.unitVal;
+  }
+
+  audio.playBlast();
+  pushMineEvent("spark", sh.faceX - 0.25, sh.y + 1.1, 0.3, 0xf97316);
+  pushMinePopup(sh.faceX - 0.9, sh.y + 2.3, 0.45, `🧨 ROCHA RACHADA! +${formatKg(got)}`, "#fb923c");
+  persistMineSave();
+  return true;
+}
+
 export function tapShaft(idx) {
   const sh = mineSim.shafts[idx];
   const mine = getMineDef(mineSave.currentMineIdx);
   const st = mine.shafts[idx];
   if (!sh || !st) return false;
+
+  if (sh.geodeActive) {
+    sh.geodeActive = false;
+    sh.geodeTimer = 0;
+    const lab = getLabBonuses(mineSave);
+    const bonusCash = Math.max(15, Math.round(st.clearBonus * 0.22 * lab.geodeCashMult * prestigeMultiplier(mineSave.crystals)));
+    const frags = 1 + lab.geodeExtraFrags;
+    mineSave.cash += bonusCash;
+    mineSave.mineEarnedCash += bonusCash;
+    mineSave.lifetimeCash += bonusCash;
+    addCrystalFragments(frags);
+    progressContract("geode", 1);
+    audio.playGeode();
+    pushMineEvent("gold", sh.faceX - 0.3, sh.y + 1.5, 0.4, 0x38bdf8);
+    pushMinePopup(sh.faceX - 0.9, sh.y + 2.35, 0.45, `💠 +${formatMoney(bonusCash)} +${frags}✦`, "#38bdf8");
+    persistMineSave();
+    return true;
+  }
+
   if (sh.depleted || sh.remainingKg <= 0) {
     pushMinePopup(sh.faceX - 0.8, sh.y + 2.1, 0.4, "✓ Veio já esgotado!", "#34d399");
     return false;
   }
+
+  if (sh.overheated) {
+    pushMinePopup(sh.faceX - 0.9, sh.y + 2.15, 0.4, `🌡️ Resfriando (${Math.ceil(sh.overheatTimer)}s)...`, "#fb7185");
+    return false;
+  }
+
+  sh.heat = Math.min(100, sh.heat + 16);
+  if (sh.heat >= 100) {
+    sh.overheated = true;
+    sh.overheatTimer = 4.5;
+  }
+
+  const lab = getLabBonuses(mineSave);
+  const layer = getShaftRockLayer(st, sh.progress, mineSave.parts?.drill || 0, sh.seismicTimer > 0, lab.penetrationBonus);
   const stats = getShaftStats(mineSave, idx, mineSim.managers.shaft.active > 0);
-  const wanted = Math.max(1.2, stats.kgPerSec * 0.85);
+  const wanted = Math.max(0.4, stats.kgPerSec * 0.55 * layer.hardnessMult);
   const gotKg = extractFromShaft(sh, st, stats, wanted);
   if (gotKg <= 0) return false;
 
   sh.storedKg += gotKg;
   sh.storedValue += gotKg * stats.unitVal;
-  sh.tapBoostTimer = 3.0;
+  sh.tapBoostTimer = 2.2;
   sh.wallShake = 1.0;
   audio.playPickaxe();
-  pushMineEvent("spark", sh.faceX - 0.2, sh.y + 1.0, 0.25, st.emissiveHex);
+  pushMineEvent("spark", sh.faceX - 0.2, sh.y + 1.0, 0.25, layer.isBlocked ? 0xfb7185 : st.emissiveHex);
   pushMinePopup(sh.faceX - 1.1, sh.y + 2.2, 0.4, `⛏ +${formatMoney(gotKg * stats.unitVal)}`, "#fbbf24");
+  if (sh.overheated) {
+    pushMinePopup(sh.faceX - 1.0, sh.y + 2.75, 0.45, "🔥 SUPERAQUECEU! 4.5s", "#fb7185");
+  }
   return true;
 }
 
@@ -678,10 +970,11 @@ export function buyShaftLevel(idx, mode = 1) {
   const st = mine.shafts[idx];
   if (!st || idx >= mineSave.shafts.length) return false;
   if (mineSim.shafts[idx]?.depleted) return false;
-  const batch = calcUpgradeBatch(st.baseCost, 1.15, mineSave.shafts[idx], mine.caps.shaftLvl, mode, mineSave.cash);
+  const batch = calcUpgradeBatch(st.baseCost, 1.22, mineSave.shafts[idx], mine.caps.shaftLvl, mode, mineSave.cash);
   if (batch.atCap || batch.count <= 0 || mineSave.cash < batch.totalCost) return false;
   mineSave.cash -= batch.totalCost;
   mineSave.shafts[idx] += batch.count;
+  progressContract("upgrade", batch.count);
   persistMineSave();
   syncSimWithSave();
   audio.playUpgrade();
@@ -696,11 +989,16 @@ export function unlockNextShaft() {
   const cost = mission.effectiveUnlockCost;
   if (mineSave.cash < cost) return false;
 
+  if (cost === 0 && st.unlockCost > 0) {
+    mineSave.usedBailout = true;
+  }
+
   mineSave.cash -= cost;
   mineSave.shafts.push(1);
   mineSave.shaftRemainingKg.push(st.reserveKg);
   mineSave.shaftStoredKg.push(0);
   mineSave.shaftCleared.push(false);
+  mineSave.shaftGeodeStage.push(0);
   persistMineSave();
   syncSimWithSave();
   audio.playManagerPower();
@@ -711,10 +1009,11 @@ export function unlockNextShaft() {
 
 export function buyElevatorLevel(mode = 1) {
   const mine = getMineDef(mineSave.currentMineIdx);
-  const batch = calcUpgradeBatch(mine.elevBaseCost, 1.16, mineSave.elevatorLevel, mine.caps.elevLvl, mode, mineSave.cash);
+  const batch = calcUpgradeBatch(mine.elevBaseCost, 1.24, mineSave.elevatorLevel, mine.caps.elevLvl, mode, mineSave.cash);
   if (batch.atCap || batch.count <= 0 || mineSave.cash < batch.totalCost) return false;
   mineSave.cash -= batch.totalCost;
   mineSave.elevatorLevel += batch.count;
+  progressContract("upgrade", batch.count);
   persistMineSave();
   audio.playUpgrade();
   return true;
@@ -722,10 +1021,11 @@ export function buyElevatorLevel(mode = 1) {
 
 export function buyWarehouseLevel(mode = 1) {
   const mine = getMineDef(mineSave.currentMineIdx);
-  const batch = calcUpgradeBatch(mine.whBaseCost, 1.16, mineSave.warehouseLevel, mine.caps.whLvl, mode, mineSave.cash);
+  const batch = calcUpgradeBatch(mine.whBaseCost, 1.24, mineSave.warehouseLevel, mine.caps.whLvl, mode, mineSave.cash);
   if (batch.atCap || batch.count <= 0 || mineSave.cash < batch.totalCost) return false;
   mineSave.cash -= batch.totalCost;
   mineSave.warehouseLevel += batch.count;
+  progressContract("upgrade", batch.count);
   persistMineSave();
   syncSimWithSave();
   audio.playUpgrade();
@@ -743,8 +1043,28 @@ export function buyPartTier(partKey) {
   if (mineSave.cash < cost) return false;
   mineSave.cash -= cost;
   mineSave.parts[partKey] = tier + 1;
+  progressContract("upgrade", 1);
   persistMineSave();
   audio.playManagerPower();
+  return true;
+}
+
+export function buyLabTech(key) {
+  const def = LAB_DEFS.find((d) => d.key === key);
+  if (!def) return false;
+  const lvl = mineSave.lab?.[key] || 0;
+  if (lvl >= def.maxLvl) return false;
+  const cost = getLabCost(def, lvl);
+  if (mineSave.crystals < cost) return false;
+  mineSave.crystals -= cost;
+  mineSave.lab[key] = lvl + 1;
+  if (key === "seismic") {
+    const cfg = getSeismicConfig(mineSave);
+    mineSave.seismicCharges = Math.min(cfg.maxCharges, (mineSave.seismicCharges || 0) + 1);
+    if (mineSave.seismicCharges >= cfg.maxCharges) mineSave.seismicCooldown = 0;
+  }
+  audio.playManagerPower();
+  persistMineSave();
   return true;
 }
 
@@ -787,6 +1107,7 @@ function resetSimForMineSwitch() {
   mineSim.elevator.direction = 0;
   mineSim.elevator.timer = 0;
   mineSim.pendingCompletionModal = false;
+  mineSim.lastClearStars = 0;
   mineSim.cashPerSec = 0;
   mineSim.recentCashBucket = 0;
   mineSim.recentCashTimer = 0;

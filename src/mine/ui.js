@@ -1,6 +1,8 @@
 import { audio } from "../core/audio.js";
 import { persistSave, save } from "../core/storage.js";
 import {
+  CAMPAIGN_MINE_COUNT,
+  LAB_DEFS,
   MANAGER_DEFS,
   MINES,
   PARTS_DEFS,
@@ -11,10 +13,12 @@ import {
   formatKg,
   formatMoney,
   getElevatorStats,
+  getLabCost,
   getManagerHireCost,
   getMineDef,
   getMineTotalReserveKg,
   getPartCost,
+  getSeismicConfig,
   getShaftStats,
   getWarehouseStats,
   prestigeMultiplier
@@ -23,6 +27,7 @@ import { jumpMineCameraTo } from "./scene.js";
 import {
   advanceToNextMine,
   buyElevatorLevel,
+  buyLabTech,
   buyPartTier,
   buyShaftLevel,
   buyWarehouseLevel,
@@ -31,6 +36,7 @@ import {
   mineSim,
   switchToMine,
   syncSimWithSave,
+  triggerSeismicBlast,
   unlockNextShaft
 } from "./simulation.js";
 import { applyOfflineEarnings, mineSave, persistMineSave } from "./storage.js";
@@ -45,11 +51,18 @@ let openHubHook = null;
 let onPrestigeResetViewHook = null;
 let onMineChangedHook = null;
 let lastUiDigest = "";
+let lastStripHtml = "";
 let pendingOfflineSummary = null;
+
+function starsString(count) {
+  const s = Math.max(0, Math.min(3, Math.floor(Number(count) || 0)));
+  return "★".repeat(s) + "☆".repeat(3 - s);
+}
 
 export function showMineUi() {
   rootEl()?.classList.remove("hidden");
   lastUiDigest = "";
+  lastStripHtml = "";
   updateMineTopBar();
   renderManagerQuickStrip();
   if (activeTab) renderDrawerContent();
@@ -59,6 +72,7 @@ export function hideMineUi() {
   rootEl()?.classList.add("hidden");
   document.getElementById("mineCompleteModal")?.classList.add("hidden");
   document.getElementById("mineMapModal")?.classList.add("hidden");
+  document.getElementById("mineLabModal")?.classList.add("hidden");
   document.getElementById("mineOfflineModal")?.classList.add("hidden");
   setActiveMineTab(null);
 }
@@ -93,9 +107,17 @@ function updateMissionHud(mission) {
   const fillEl = document.getElementById("mnMissionFill");
   const hintEl = document.getElementById("mnMissionHint");
   const quickBtn = document.getElementById("btnMineAdvanceQuick");
+  const contractRow = document.getElementById("mnContractRow");
+  const contractLbl = document.getElementById("mnContractLabel");
+  const contractProg = document.getElementById("mnContractProg");
+  const labBtn = document.getElementById("btnMineLab");
 
   if (bar) bar.classList.toggle("complete", mission.isComplete);
-  if (badge) badge.textContent = `MINA ${mission.mine.id}/${mission.totalMines}`;
+  if (badge) {
+    badge.textContent = mission.mine.isAbyssal
+      ? `ABISMO ${mission.mine.abyssDepth}`
+      : `MINA ${mission.mine.id}/${mission.totalMines}`;
+  }
   if (nameEl) nameEl.textContent = mission.mine.name;
   if (shaftsEl) shaftsEl.textContent = `Poços ${mission.depletedCount}/${mission.totalShafts}`;
   if (pctEl) pctEl.textContent = `${Math.floor(mission.progressPct)}%`;
@@ -105,10 +127,32 @@ function updateMissionHud(mission) {
   if (quickBtn) {
     if (mission.isComplete) {
       quickBtn.classList.remove("hidden");
-      quickBtn.textContent = mission.hasNextMine ? `MINA ${mission.mine.id + 1} ▶` : "🗺 MAPA";
+      const nxt = mission.nextMineDef;
+      quickBtn.textContent = nxt?.isAbyssal ? `${nxt.name} ▶` : `MINA ${nxt.id} ▶`;
     } else {
       quickBtn.classList.add("hidden");
     }
+  }
+
+  const c = mineSave.contract;
+  if (contractRow && contractLbl && contractProg) {
+    if (c && !mission.isComplete) {
+      contractRow.classList.remove("hidden");
+      contractLbl.textContent = `📋 ${c.label} (+${formatMoney(c.rewardCash)} +${c.rewardFragments}✦)`;
+      contractProg.textContent = c.type === "deliver_kg"
+        ? `${formatKg(c.progress)}/${formatKg(c.target)}`
+        : `${Math.floor(c.progress)}/${c.target}`;
+    } else {
+      contractRow.classList.add("hidden");
+    }
+  }
+
+  if (labBtn) {
+    const canAffordLab = LAB_DEFS.some((def) => {
+      const lvl = mineSave.lab?.[def.key] || 0;
+      return lvl < def.maxLvl && mineSave.crystals >= getLabCost(def, lvl);
+    });
+    labBtn.classList.toggle("has-afford", canAffordLab);
   }
 }
 
@@ -119,7 +163,10 @@ export function updateMineTopBar() {
   const muteEl = document.getElementById("btnMineMute");
   if (cashEl) cashEl.textContent = formatMoney(mineSave.cash);
   if (rateEl) rateEl.textContent = `+${formatMoney(mineSim.cashPerSec)}/s`;
-  if (cryEl) cryEl.textContent = `💎 ${mineSave.crystals}`;
+  if (cryEl) {
+    const fragTxt = (mineSave.crystalFragments || 0) > 0 ? ` (${mineSave.crystalFragments}/5✦)` : "";
+    cryEl.textContent = `💎 ${mineSave.crystals}${fragTxt}`;
+  }
   if (muteEl) muteEl.textContent = save.muted ? "🔇" : "🔊";
 
   const mission = getMineMissionStatus();
@@ -129,7 +176,9 @@ export function updateMineTopBar() {
   if (activeTab) {
     const remKey = mineSim.shafts.map((s) => Math.floor(s.remainingKg)).join(",");
     const depKey = mineSim.shafts.map((s) => (s.depleted ? 1 : 0)).join("");
-    const digest = `${mineSave.currentMineIdx}|${activeTab}|${buyMode}|${Math.floor(mineSave.cash)}|${mineSave.shafts.join(",")}|${remKey}|${depKey}|${mission.isFreeUnlockAvailable ? 1 : 0}|${mineSave.elevatorLevel}|${mineSave.warehouseLevel}|${JSON.stringify(mineSave.parts)}|${Math.ceil(mineSim.managers.shaft.active)}|${Math.ceil(mineSim.managers.shaft.cooldown)}|${Math.ceil(mineSim.managers.elevator.active)}|${Math.ceil(mineSim.managers.warehouse.active)}`;
+    const stateKey = mineSim.shafts.map((s) => `${s.rockLayer?.zoneKey || "c"}:${s.overheated ? 1 : 0}:${s.seismicTimer > 0 ? 1 : 0}`).join("|");
+    const labKey = Object.values(mineSave.lab || {}).join(",");
+    const digest = `${mineSave.currentMineIdx}|${activeTab}|${buyMode}|${Math.floor(mineSave.cash)}|${mineSave.crystals}|${mineSave.seismicCharges}|${mineSave.shafts.join(",")}|${remKey}|${depKey}|${stateKey}|${labKey}|${mission.isFreeUnlockAvailable ? 1 : 0}|${mineSave.elevatorLevel}|${mineSave.warehouseLevel}|${JSON.stringify(mineSave.parts)}|${Math.ceil(mineSim.managers.shaft.active)}|${Math.ceil(mineSim.managers.shaft.cooldown)}|${Math.ceil(mineSim.managers.elevator.active)}|${Math.ceil(mineSim.managers.warehouse.active)}`;
     if (digest !== lastUiDigest) {
       lastUiDigest = digest;
       renderDrawerContent();
@@ -140,12 +189,20 @@ export function updateMineTopBar() {
 function renderManagerQuickStrip() {
   const strip = document.getElementById("mnMgrStrip");
   if (!strip) return;
-  const items = MANAGER_DEFS.filter((d) => mineSave.managers[d.key]);
-  if (items.length === 0) {
-    strip.innerHTML = "";
-    return;
+
+  const cfg = getSeismicConfig(mineSave);
+  const hasActiveShaft = mineSim.shafts.some((s) => !s.depleted);
+  let seismicHtml = "";
+  if (hasActiveShaft) {
+    if (mineSave.seismicCharges > 0) {
+      seismicHtml = `<button type="button" class="mn-quick-mgr seismic-ready" data-seismic-quick="1">🧨 Sísmica (${mineSave.seismicCharges}/${cfg.maxCharges})</button>`;
+    } else {
+      seismicHtml = `<button type="button" class="mn-quick-mgr cool" data-seismic-quick="1">🧨 ${Math.ceil(mineSave.seismicCooldown)}s (${mineSave.seismicCharges}/${cfg.maxCharges})</button>`;
+    }
   }
-  strip.innerHTML = items.map((d) => {
+
+  const items = MANAGER_DEFS.filter((d) => mineSave.managers[d.key]);
+  const mgrHtml = items.map((d) => {
     const t = mineSim.managers[d.key];
     let badge = "PRONTO";
     let cls = "ready";
@@ -158,6 +215,12 @@ function renderManagerQuickStrip() {
     }
     return `<button type="button" class="mn-quick-mgr ${cls}" data-mgr="${d.key}">${d.icon} ${badge}</button>`;
   }).join("");
+
+  const nextHtml = seismicHtml + mgrHtml;
+  if (nextHtml !== lastStripHtml) {
+    lastStripHtml = nextHtml;
+    strip.innerHTML = nextHtml;
+  }
 }
 
 function renderShaftsTab() {
@@ -167,7 +230,7 @@ function renderShaftsTab() {
   const nextSt = mission.nextShaft;
 
   let html = `<div class="mn-drawer-head">
-    <span>⛏ Poços da Mina ${mine.id} (${mineSave.shafts.length}/${mine.shafts.length})</span>
+    <span>⛏ Poços (${mineSave.shafts.length}/${mine.shafts.length})</span>
     <div class="mn-mult-bar">
       ${[1, 5, "max"].map((m) => `<button type="button" class="mn-mult-btn ${buyMode === m ? "active" : ""}" data-mult="${m}">${m === "max" ? "MAX" : `×${m}`}</button>`).join("")}
     </div>
@@ -180,8 +243,22 @@ function renderShaftsTab() {
     const rem = simSh ? simSh.remainingKg : Math.max(0, Number(mineSave.shaftRemainingKg[i] ?? st.reserveKg));
     const depleted = Boolean(simSh?.depleted || rem <= 0.001 || mineSave.shaftCleared[i]);
     const pctLeft = Math.max(0, Math.min(100, (rem / st.reserveKg) * 100));
-    const batch = calcUpgradeBatch(st.baseCost, 1.15, stStats.lvl, stStats.maxLvl, buyMode, mineSave.cash);
+    const batch = calcUpgradeBatch(st.baseCost, 1.22, stStats.lvl, stStats.maxLvl, buyMode, mineSave.cash);
     const canBuy = !depleted && !batch.atCap && batch.count > 0 && mineSave.cash >= batch.totalCost;
+
+    let obstacleBadge = "";
+    if (!depleted && simSh) {
+      if (simSh.seismicTimer > 0) {
+        obstacleBadge = `<span class="mn-hard-badge cracked">🧨 Rachada ${Math.ceil(simSh.seismicTimer)}s</span>`;
+      } else if (simSh.rockLayer?.isBlocked) {
+        obstacleBadge = `<span class="mn-hard-badge">🛡️ ${simSh.rockLayer.zoneName} · Broca T${simSh.rockLayer.reqTier}</span>`;
+      }
+      if (simSh.overheated) {
+        obstacleBadge += ` <span class="mn-heat-badge">🌡️ Resfriando</span>`;
+      } else if (simSh.heat > 15) {
+        obstacleBadge += ` <span class="mn-heat-badge">🌡️ ${Math.round(simSh.heat)}%</span>`;
+      }
+    }
 
     let btnHtml = "";
     if (depleted) {
@@ -195,17 +272,25 @@ function renderShaftsTab() {
       </button>`;
     }
 
+    const blastShortcut = !depleted && simSh?.rockLayer?.isBlocked && mineSave.seismicCharges > 0
+      ? `<button type="button" class="mn-blast-mini" data-blast-shaft="${i}" title="Detonar Carga Sísmica">🧨</button>`
+      : "";
+
     html += `<div class="mn-card ${depleted ? "depleted-card" : ""}">
       <div class="mn-card-info" data-focus-shaft="${i}">
         <div class="mn-card-title">
           Poço ${st.id} · ${st.oreName}
           <span class="mn-lvl">Nv.${stStats.lvl}/${stStats.maxLvl}</span>
           ${depleted ? '<span class="mn-done-badge">✓ ESGOTADO</span>' : ""}
+          ${obstacleBadge}
         </div>
-        <div class="mn-card-sub">${st.depthM}m · ${stStats.workerCount} op. · ${formatKg(stStats.kgPerSec)}/s · Reserva: ${formatKg(rem)} / ${formatKg(st.reserveKg)}</div>
+        <div class="mn-card-sub">${st.depthM}m · ${stStats.workerCount} op. · ${formatKg(stStats.kgPerSec * (simSh?.rockLayer?.hardnessMult ?? 1))}/s · Reserva: ${formatKg(rem)} / ${formatKg(st.reserveKg)}</div>
         <div class="mn-reserve-track"><div class="mn-reserve-fill" style="width:${pctLeft.toFixed(1)}%"></div></div>
       </div>
-      ${btnHtml}
+      <div class="mn-card-actions">
+        ${blastShortcut}
+        ${btnHtml}
+      </div>
     </div>`;
   }
 
@@ -232,8 +317,8 @@ function renderElevatorTab() {
   const mine = getMineDef(mineSave.currentMineIdx);
   const elevStats = getElevatorStats(mineSave, mineSim.managers.elevator.active > 0);
   const whStats = getWarehouseStats(mineSave, mineSim.managers.warehouse.active > 0);
-  const elevBatch = calcUpgradeBatch(mine.elevBaseCost, 1.16, elevStats.lvl, elevStats.maxLvl, buyMode, mineSave.cash);
-  const whBatch = calcUpgradeBatch(mine.whBaseCost, 1.16, whStats.lvl, whStats.maxLvl, buyMode, mineSave.cash);
+  const elevBatch = calcUpgradeBatch(mine.elevBaseCost, 1.24, elevStats.lvl, elevStats.maxLvl, buyMode, mineSave.cash);
+  const whBatch = calcUpgradeBatch(mine.whBaseCost, 1.24, whStats.lvl, whStats.maxLvl, buyMode, mineSave.cash);
 
   const elevBtn = elevBatch.atCap
     ? `<button type="button" class="mn-buy-btn capped" disabled><span>NÍVEL MÁX</span><strong>Nv.${elevStats.maxLvl}</strong></button>`
@@ -299,7 +384,7 @@ function renderManagersTab() {
   const mine = getMineDef(mineSave.currentMineIdx);
   const mission = getMineMissionStatus();
   const multNow = prestigeMultiplier(mineSave.crystals).toFixed(2);
-  let html = `<div class="mn-drawer-head"><span>👷 Gerentes & Missão da Mina</span></div><div class="mn-card-list">`;
+  let html = `<div class="mn-drawer-head"><span>👷 Gerentes & Missão</span></div><div class="mn-card-list">`;
 
   for (const def of MANAGER_DEFS) {
     const hired = mineSave.managers[def.key];
@@ -337,12 +422,12 @@ function renderManagersTab() {
 
   html += `<div class="mn-card prestige-card">
     <div class="mn-card-info">
-      <div class="mn-card-title">🗺 Missão: Mina ${mine.id}/${MINES.length} · ${mine.name}</div>
-      <div class="mn-card-sub">Progresso ${Math.floor(mission.progressPct)}% (${mission.depletedCount}/${mission.totalShafts} poços) · Recompensa +${mine.rewardCrystals} 💎 · Bônus ×${multNow}</div>
+      <div class="mn-card-title">🗺 ${mine.isAbyssal ? mine.name : `Mina ${mine.id}/${CAMPAIGN_MINE_COUNT} · ${mine.name}`}</div>
+      <div class="mn-card-sub">Progresso ${Math.floor(mission.progressPct)}% · Contratos ${mineSave.contractsDone}/2 · +${mine.rewardCrystals} 💎 · Bônus ×${multNow}</div>
     </div>
     <button type="button" class="mn-buy-btn prestige" data-open-map="1">
-      <span>${mission.isComplete && mission.hasNextMine ? "AVANÇAR" : "MAPA"}</span>
-      <strong>${mission.isComplete && mission.hasNextMine ? `Mina ${mine.id + 1}` : `${mineSave.completedMines.length}/${MINES.length}`}</strong>
+      <span>${mission.isComplete ? "AVANÇAR" : "MAPA"}</span>
+      <strong>${mission.isComplete ? (mission.nextMineDef.isAbyssal ? `Abismo ${mission.nextMineDef.abyssDepth}` : `Mina ${mission.nextMineDef.id}`) : `${mineSave.completedMines.length}/${CAMPAIGN_MINE_COUNT}`}</strong>
     </button>
   </div></div>`;
   return html;
@@ -378,8 +463,11 @@ export function showMineCompleteModal() {
   if (!modal) return;
   const mission = getMineMissionStatus();
   const mine = mission.mine;
+  const stars = mineSim.lastClearStars || mineSave.mineStars[mineSave.currentMineIdx] || 1;
+  const nextDef = mission.nextMineDef;
 
   const titleEl = document.getElementById("mnCompleteTitle");
+  const starsEl = document.getElementById("mnCompleteStars");
   const subEl = document.getElementById("mnCompleteSub");
   const oreEl = document.getElementById("mnCompleteOre");
   const cashEl = document.getElementById("mnCompleteCash");
@@ -388,12 +476,15 @@ export function showMineCompleteModal() {
   const nextBtn = document.getElementById("btnMineCompleteNext");
 
   if (titleEl) {
-    titleEl.textContent = mission.hasNextMine ? `MINA ${mine.id} CONCLUÍDA!` : "CAMPANHA CONCLUÍDA!";
+    titleEl.textContent = mine.isAbyssal ? `${mine.name.toUpperCase()} CONCLUÍDO!` : `MINA ${mine.id} CONCLUÍDA!`;
+  }
+  if (starsEl) {
+    starsEl.textContent = starsString(stars);
   }
   if (subEl) {
-    subEl.textContent = mission.hasNextMine
-      ? `${mine.name} esgotada! A Mina ${mine.id + 1} (${MINES[mine.id].name}) foi desbloqueada.`
-      : `Parabéns! Você esgotou todas as ${MINES.length} minas até o Núcleo Quântico!`;
+    const nextName = nextDef.isAbyssal ? nextDef.name : `Mina ${nextDef.id} (${nextDef.name})`;
+    const starHint = stars < 3 ? " Cumpra 2 contratos sem ajuda grátis para ★★★!" : " Desempenho perfeito ★★★!";
+    subEl.textContent = `${mine.name} esgotada! ${nextName} desbloqueada.${starHint}`;
   }
   if (oreEl) oreEl.textContent = formatKg(mission.totalReserveKg);
   if (cashEl) cashEl.textContent = formatMoney(mineSave.mineEarnedCash);
@@ -401,13 +492,46 @@ export function showMineCompleteModal() {
   if (timeEl) timeEl.textContent = formatDuration(mineSave.mineElapsedSec);
 
   if (nextBtn) {
-    if (mission.hasNextMine) {
-      nextBtn.classList.remove("hidden");
-      nextBtn.textContent = `AVANÇAR PARA MINA ${mine.id + 1} ▶`;
-    } else {
-      nextBtn.classList.add("hidden");
-    }
+    nextBtn.classList.remove("hidden");
+    nextBtn.textContent = nextDef.isAbyssal
+      ? `AVANÇAR PARA ${nextDef.name.toUpperCase()} ▶`
+      : `AVANÇAR PARA MINA ${nextDef.id} ▶`;
   }
+  modal.classList.remove("hidden");
+}
+
+export function openMineLabModal() {
+  const modal = document.getElementById("mineLabModal");
+  const walletEl = document.getElementById("mnLabWallet");
+  const listEl = document.getElementById("mnLabList");
+  if (!modal || !walletEl || !listEl) return;
+
+  const multNow = prestigeMultiplier(mineSave.crystals).toFixed(2);
+  walletEl.innerHTML = `
+    <span>💎 ${mineSave.crystals} Cristais</span>
+    <span>✦ ${mineSave.crystalFragments || 0}/5 Fragmentos</span>
+    <span>Bônus Passivo ×${multNow}</span>
+  `;
+
+  listEl.innerHTML = LAB_DEFS.map((def) => {
+    const lvl = mineSave.lab?.[def.key] || 0;
+    const isMax = lvl >= def.maxLvl;
+    const cost = getLabCost(def, lvl);
+    const canBuy = !isMax && mineSave.crystals >= cost;
+    const pips = Array.from({ length: def.maxLvl }, (_, i) => `<span class="mn-pip ${i < lvl ? "on" : ""}"></span>`).join("");
+
+    return `<div class="mn-map-card">
+      <div class="mn-card-info">
+        <div class="mn-card-title">${def.icon} ${def.name} <span class="mn-lvl">Nv.${lvl}/${def.maxLvl}</span></div>
+        <div class="mn-card-sub">${def.formatDesc(lvl)} <span class="mn-pips">${pips}</span></div>
+      </div>
+      <button type="button" class="mn-buy-btn ${isMax ? "capped" : "prestige"}" data-buy-lab="${def.key}" ${(isMax || !canBuy) ? "disabled" : ""}>
+        <span>${isMax ? "MÁXIMO" : "PESQUISAR"}</span>
+        <strong>${isMax ? "TOP" : `${cost} 💎`}</strong>
+      </button>
+    </div>`;
+  }).join("");
+
   modal.classList.remove("hidden");
 }
 
@@ -431,19 +555,29 @@ export function openMineMapModal() {
       <strong>${mission.depletedCount}/${mission.totalShafts}</strong>
     </div>
     <div class="mn-check-row ${mission.isComplete ? "done" : ""}">
-      <span>${mission.isComplete ? "✅" : "🏭"} Minério entregue à refinaria</span>
+      <span>${mission.isComplete ? "✅" : "🏭"} Minério refinado</span>
       <strong>${formatKg(mission.deliveredKg)} / ${formatKg(mission.totalReserveKg)}</strong>
     </div>
+    <div class="mn-check-row ${mineSave.contractsDone >= 2 ? "done" : ""}">
+      <span>${mineSave.contractsDone >= 2 ? "✅" : "📋"} Contratos concluídos (meta ★★)</span>
+      <strong>${mineSave.contractsDone}/2</strong>
+    </div>
     <div class="mn-check-row">
-      <span>💎 Bônus permanente / Recompensa da mina</span>
-      <strong>×${multNow} (+${mine.rewardCrystals} 💎)</strong>
+      <span>💎 Recompensa / Bônus atual</span>
+      <strong>+${mine.rewardCrystals} 💎 (×${multNow})</strong>
     </div>
   `;
 
-  listEl.innerHTML = MINES.map((m, idx) => {
+  const maxIdxToShow = Math.max(MINES.length - 1, mineSave.unlockedMineIdx);
+  const indices = [];
+  for (let i = 0; i <= maxIdxToShow; i++) indices.push(i);
+
+  listEl.innerHTML = indices.map((idx) => {
+    const m = getMineDef(idx);
     const isCurrent = idx === mineSave.currentMineIdx;
     const isDone = mineSave.completedMines.includes(idx);
     const isUnlocked = idx <= mineSave.unlockedMineIdx;
+    const stars = mineSave.mineStars?.[idx] || 0;
     const totalRes = getMineTotalReserveKg(idx);
     const dMin = m.shafts[0].depthM;
     const dMax = m.shafts[m.shafts.length - 1].depthM;
@@ -466,10 +600,11 @@ export function openMineMapModal() {
       btnCls = "mn-buy-btn prestige";
     }
 
+    const title = m.isAbyssal ? `${m.name}` : `Mina ${m.id}: ${m.name}`;
     return `<div class="mn-map-card ${isCurrent ? "active" : ""} ${isDone ? "completed" : ""} ${isUnlocked ? "" : "locked"}">
       <div class="mn-card-info">
-        <div class="mn-card-title">Mina ${m.id}: ${m.name} ${statusBadge}</div>
-        <div class="mn-card-sub">${dMin}m–${dMax}m · Reserva ${formatKg(totalRes)} · +${m.rewardCrystals} 💎 · Máx Nv.${m.caps.shaftLvl}</div>
+        <div class="mn-card-title">${title} ${statusBadge} <span class="mn-stars-inline">${starsString(stars)}</span></div>
+        <div class="mn-card-sub">${m.shafts.length} poços · ${dMin}m–${dMax}m · Reserva ${formatKg(totalRes)} · +${m.rewardCrystals} 💎 · Máx Nv.${m.caps.shaftLvl}</div>
       </div>
       <button type="button" class="${btnCls}" data-select-mine="${idx}" ${disabled ? "disabled" : ""}>
         <span>${isUnlocked ? "EXPEDIÇÃO" : "🔒"}</span>
@@ -506,6 +641,25 @@ export function initMineUi({ onOpenHub, onPrestigeResetView, onMineChanged }) {
     updateMineTopBar();
   });
 
+  document.getElementById("btnMineLab")?.addEventListener("click", () => {
+    audio.init();
+    openMineLabModal();
+  });
+
+  document.getElementById("btnCloseMineLab")?.addEventListener("click", () => {
+    document.getElementById("mineLabModal")?.classList.add("hidden");
+  });
+
+  document.getElementById("mnLabList")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-buy-lab]");
+    if (!btn || btn.disabled) return;
+    audio.init();
+    if (buyLabTech(btn.dataset.buyLab)) {
+      openMineLabModal();
+      updateMineTopBar();
+    }
+  });
+
   document.getElementById("btnMineMap")?.addEventListener("click", () => {
     audio.init();
     openMineMapModal();
@@ -518,7 +672,7 @@ export function initMineUi({ onOpenHub, onPrestigeResetView, onMineChanged }) {
   document.getElementById("btnMineAdvanceQuick")?.addEventListener("click", () => {
     audio.init();
     const mission = getMineMissionStatus();
-    if (mission.isComplete && mission.hasNextMine) {
+    if (mission.isComplete) {
       if (advanceToNextMine()) handleMineSwitched();
     } else {
       openMineMapModal();
@@ -568,6 +722,12 @@ export function initMineUi({ onOpenHub, onPrestigeResetView, onMineChanged }) {
   });
 
   document.getElementById("mnMgrStrip")?.addEventListener("click", (e) => {
+    const seismicBtn = e.target.closest("[data-seismic-quick]");
+    if (seismicBtn) {
+      audio.init();
+      if (triggerSeismicBlast(-1)) updateMineTopBar();
+      return;
+    }
     const btn = e.target.closest("[data-mgr]");
     if (!btn) return;
     audio.init();
@@ -581,6 +741,11 @@ export function initMineUi({ onOpenHub, onPrestigeResetView, onMineChanged }) {
       buyMode = multBtn.dataset.mult === "max" ? "max" : Number(multBtn.dataset.mult);
       lastUiDigest = "";
       renderDrawerContent();
+      return;
+    }
+    const blastBtn = e.target.closest("[data-blast-shaft]");
+    if (blastBtn) {
+      if (triggerSeismicBlast(Number(blastBtn.dataset.blastShaft))) updateMineTopBar();
       return;
     }
     const shaftBtn = e.target.closest("[data-buy-shaft]");
@@ -616,7 +781,7 @@ export function initMineUi({ onOpenHub, onPrestigeResetView, onMineChanged }) {
     }
     if (e.target.closest("[data-open-map]")) {
       const mission = getMineMissionStatus();
-      if (mission.isComplete && mission.hasNextMine) {
+      if (mission.isComplete) {
         if (advanceToNextMine()) handleMineSwitched();
       } else {
         openMineMapModal();

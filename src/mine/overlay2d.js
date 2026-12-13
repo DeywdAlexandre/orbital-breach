@@ -18,6 +18,7 @@ import { mineSave } from "./storage.js";
 
 export const mineHitTargets = {
   shafts: [],
+  geodes: [],
   unlockBtn: null,
   elevatorBox: null,
   refineryBox: null
@@ -88,6 +89,7 @@ export function renderMineOverlay2d() {
   ctx.clearRect(0, 0, view.w, view.h);
 
   mineHitTargets.shafts = [];
+  mineHitTargets.geodes = [];
   mineHitTargets.unlockBtn = null;
 
   const mine = getMineDef(mineSave.currentMineIdx);
@@ -121,7 +123,7 @@ export function renderMineOverlay2d() {
     mineHitTargets.refineryBox = null;
   }
 
-  // Unlocked shaft badges + reserve progress bars + dynamic corridor tap targets
+  // Unlocked shaft badges + hardness/heat status + geode CTAs
   const mgrShaft = mineSim.managers.shaft.active > 0;
   for (let i = 0; i < mineSim.shafts.length; i++) {
     const sh = mineSim.shafts[i];
@@ -148,10 +150,22 @@ export function renderMineOverlay2d() {
       bg = "rgba(6, 55, 42, 0.90)";
       txtColor = "#a7f3d0";
     } else {
-      const boostIcon = sh.tapBoostTimer > 0 ? " ⚡" : "";
+      const boostIcon = sh.tapBoostTimer > 0 && !sh.overheated ? " ⚡" : "";
+      let statusTag = "";
+      if (sh.overheated) {
+        statusTag = " · 🌡️ Resfriando";
+        border = "#fb7185";
+      } else if (sh.seismicTimer > 0) {
+        statusTag = ` · 🧨 ${Math.ceil(sh.seismicTimer)}s`;
+        border = "#fb923c";
+      } else if (sh.rockLayer?.isBlocked) {
+        statusTag = ` · 🛡️ ${sh.rockLayer.zoneName} (T${sh.rockLayer.reqTier})`;
+        border = "#f43f5e";
+      } else if (sh.tapBoostTimer > 0) {
+        border = "#facc15";
+      }
       const chuteTxt = sh.storedKg >= 0.5 ? ` · 📦 ${formatKg(sh.storedKg)}` : "";
-      label = `Poço ${st.id} Nv.${stats.lvl} · ${st.oreName} · ${formatKg(sh.remainingKg)}/${formatKg(sh.maxReserveKg)}${chuteTxt}${boostIcon}`;
-      if (sh.tapBoostTimer > 0) border = "#facc15";
+      label = `Poço ${st.id} Nv.${stats.lvl} · ${st.oreName} · ${formatKg(sh.remainingKg)}/${formatKg(sh.maxReserveKg)}${chuteTxt}${statusTag}${boostIcon}`;
     }
 
     const rect = drawPill(
@@ -161,9 +175,25 @@ export function renderMineOverlay2d() {
       border,
       bg,
       txtColor,
-      view.w < 460 ? 10 : 11.5
+      view.w < 460 ? 9.5 : 11
     );
-    drawReserveBar(rect, sh.remainingKg / Math.max(1, sh.maxReserveKg), sh.depleted, accentHex);
+    drawReserveBar(rect, sh.remainingKg / Math.max(1, sh.maxReserveKg), sh.depleted, border);
+
+    if (sh.geodeActive) {
+      const geodePos = projectMine(sh.visualFaceX - 0.35, sh.y + 2.25, 0.75);
+      if (geodePos.visible && geodePos.y > 42 && geodePos.y < view.h - 42) {
+        const gRect = drawPill(
+          geodePos.x,
+          geodePos.y,
+          `💠 GEODO! TOQUE (${Math.ceil(sh.geodeTimer)}s)`,
+          "#38bdf8",
+          "rgba(12, 74, 110, 0.95)",
+          "#e0f2fe",
+          view.w < 460 ? 10 : 11.5
+        );
+        mineHitTargets.geodes.push({ idx: i, ...gRect });
+      }
+    }
 
     mineHitTargets.shafts.push({
       idx: i,
