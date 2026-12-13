@@ -11,6 +11,7 @@ const MINE_MODEL_SPECS = {
   mine_cart: { file: "sculta_mine_cart.glb", preserveScale: true, preserveMaterials: true },
   mine_refinery: { file: "sculta_mine_refinery.glb", preserveScale: true, preserveMaterials: true },
   mine_pickaxe: { file: "sculta_mine_pickaxe.glb", preserveScale: true, preserveMaterials: true },
+  mine_tunnel_rib: { file: "sculta_mine_tunnel_rib.glb", preserveScale: true, preserveMaterials: true },
   mine_worker: { file: "mine_worker.glb", fitHeight: 1.52, facingY: Math.PI * 0.5, anchor: "bottom" },
   mine_rock_1: { file: "mine_rock_1.glb", fitHeight: 1.15, facingY: 0, anchor: "bottom" },
   mine_rock_2: { file: "mine_rock_2.glb", fitHeight: 1.32, facingY: 0, anchor: "bottom" },

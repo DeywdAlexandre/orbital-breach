@@ -2,18 +2,18 @@ import * as THREE from "three";
 import { overlayCtx as ctx, view } from "../core/camera.js";
 import { roundRect } from "../game/state.js";
 import {
+  CHUTE_X,
   ELEVATOR_X,
   REFINERY_X,
-  ROCK_FACE_X,
   SHAFT_SPACING,
-  STRATA,
   formatKg,
   formatMoney,
   getElevatorStats,
+  getMineDef,
   getShaftStats
 } from "./config.js";
 import { mineCam } from "./scene.js";
-import { mineSim } from "./simulation.js";
+import { getMineMissionStatus, mineSim } from "./simulation.js";
 import { mineSave } from "./storage.js";
 
 export const mineHitTargets = {
@@ -58,12 +58,40 @@ function drawPill(x, y, text, borderHex, bgHex = "rgba(8, 16, 28, 0.88)", textHe
   return { x: rx, y: ry, w, h };
 }
 
+function drawReserveBar(rect, ratio, depleted, fillHex) {
+  const barW = Math.min(186, Math.max(92, rect.w * 0.82));
+  const barH = 5;
+  const bx = rect.x + (rect.w - barW) * 0.5;
+  const by = rect.y + rect.h + 4;
+
+  roundRect(ctx, bx, by, barW, barH, 999);
+  ctx.fillStyle = "rgba(8, 15, 26, 0.9)";
+  ctx.fill();
+
+  const clamped = Math.max(0, Math.min(1, ratio));
+  if (depleted) {
+    roundRect(ctx, bx, by, barW, barH, 999);
+    ctx.fillStyle = "rgba(16, 185, 129, 0.25)";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#34d399";
+    ctx.stroke();
+  } else if (clamped > 0.01) {
+    roundRect(ctx, bx, by, Math.max(6, barW * clamped), barH, 999);
+    ctx.fillStyle = fillHex;
+    ctx.fill();
+  }
+}
+
 export function renderMineOverlay2d() {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.clearRect(0, 0, view.w, view.h);
 
   mineHitTargets.shafts = [];
   mineHitTargets.unlockBtn = null;
+
+  const mine = getMineDef(mineSave.currentMineIdx);
+  const mission = getMineMissionStatus();
 
   // Elevator screen hit target + load pill
   const elevPos = projectMine(ELEVATOR_X, mineSim.elevator.y + 1.25, 0.85);
@@ -82,7 +110,7 @@ export function renderMineOverlay2d() {
     const rect = drawPill(
       refPos.x,
       refPos.y,
-      `🏭 Refinaria Nv.${mineSave.warehouseLevel}`,
+      `🏭 Refinaria Nv.${mineSave.warehouseLevel}/${mine.caps.whLvl}`,
       mineSim.managers.warehouse.active > 0 ? "#10b981" : "#fb923c",
       "rgba(12, 20, 32, 0.88)",
       "#fed7aa",
@@ -93,54 +121,91 @@ export function renderMineOverlay2d() {
     mineHitTargets.refineryBox = null;
   }
 
-  // Unlocked shaft badges + full-corridor tap targets
+  // Unlocked shaft badges + reserve progress bars + dynamic corridor tap targets
   const mgrShaft = mineSim.managers.shaft.active > 0;
   for (let i = 0; i < mineSim.shafts.length; i++) {
     const sh = mineSim.shafts[i];
-    const st = STRATA[i];
+    const st = mine.shafts[i];
+    if (!st) continue;
     const stats = getShaftStats(mineSave, i, mgrShaft);
-    const leftP = projectMine(-0.4, sh.y + 3.25, 0.5);
-    const rightP = projectMine(ROCK_FACE_X + 0.3, sh.y + 0.1, 0.5);
+    const leftP = projectMine(CHUTE_X - 0.3, sh.y + 3.25, 0.5);
+    const rightP = projectMine(sh.visualFaceX + 0.5, sh.y + 0.1, 0.5);
     if (!leftP.visible || leftP.y < 20 || rightP.y > view.h + 40) continue;
 
-    const midP = projectMine(3.0, sh.y + 3.35, 0.65);
-    const boostIcon = sh.tapBoostTimer > 0 ? " ⚡" : "";
-    const label = `Poço ${st.id} · Nv.${stats.lvl} · ${st.oreName} (${formatKg(sh.storedKg)})${boostIcon}`;
-    drawPill(
+    const midX = Math.max(0.8, (CHUTE_X + sh.visualFaceX) * 0.5);
+    const midP = projectMine(midX, sh.y + 3.45, 0.65);
+    const accentHex = `#${st.emissiveHex.toString(16).padStart(6, "0")}`;
+
+    let label = "";
+    let border = accentHex;
+    let bg = "rgba(8, 15, 26, 0.88)";
+    let txtColor = "#f8fafc";
+
+    if (sh.depleted) {
+      const storedSuffix = sh.storedKg > 0.1 ? ` · 📦 ${formatKg(sh.storedKg)}` : "";
+      label = `Poço ${st.id} · ${st.oreName} · ✓ ESGOTADO${storedSuffix}`;
+      border = "#34d399";
+      bg = "rgba(6, 55, 42, 0.90)";
+      txtColor = "#a7f3d0";
+    } else {
+      const boostIcon = sh.tapBoostTimer > 0 ? " ⚡" : "";
+      const chuteTxt = sh.storedKg >= 0.5 ? ` · 📦 ${formatKg(sh.storedKg)}` : "";
+      label = `Poço ${st.id} Nv.${stats.lvl} · ${st.oreName} · ${formatKg(sh.remainingKg)}/${formatKg(sh.maxReserveKg)}${chuteTxt}${boostIcon}`;
+      if (sh.tapBoostTimer > 0) border = "#facc15";
+    }
+
+    const rect = drawPill(
       midP.x,
       midP.y,
       label,
-      sh.tapBoostTimer > 0 ? "#facc15" : `#${st.emissiveHex.toString(16).padStart(6, "0")}`,
-      "rgba(8, 15, 26, 0.86)",
-      "#f8fafc",
-      view.w < 460 ? 10 : 12
+      border,
+      bg,
+      txtColor,
+      view.w < 460 ? 10 : 11.5
     );
+    drawReserveBar(rect, sh.remainingKg / Math.max(1, sh.maxReserveKg), sh.depleted, accentHex);
 
     mineHitTargets.shafts.push({
       idx: i,
       x: Math.min(leftP.x, rightP.x),
       y: Math.min(leftP.y, rightP.y),
-      w: Math.max(80, Math.abs(rightP.x - leftP.x)),
-      h: Math.max(48, Math.abs(rightP.y - leftP.y))
+      w: Math.max(96, Math.abs(rightP.x - leftP.x)),
+      h: Math.max(54, Math.abs(rightP.y - leftP.y))
     });
   }
 
   // Next unlockable shaft CTA pill floating on the locked bedrock slab
-  if (mineSave.shafts.length < STRATA.length) {
+  if (mission.nextShaft) {
     const nextIdx = mineSave.shafts.length;
-    const st = STRATA[nextIdx];
-    const unlockPos = projectMine(2.55, -(nextIdx + 1) * SHAFT_SPACING + 2.2, 1.3);
+    const st = mission.nextShaft;
+    const unlockPos = projectMine(2.75, -(nextIdx + 1) * SHAFT_SPACING + 2.2, 1.3);
     if (unlockPos.visible && unlockPos.y > 52 && unlockPos.y < view.h - 52) {
-      const canBuy = mineSave.cash >= st.unlockCost;
-      const label = `🔓 Poço ${st.id} (${st.oreName}) — ${formatMoney(st.unlockCost)}`;
+      let label = "";
+      let border = "#64748b";
+      let bg = "rgba(15, 23, 42, 0.90)";
+      let txt = "#cbd5e1";
+
+      if (mission.isFreeUnlockAvailable) {
+        label = `🎁 Poço ${st.id} (${st.oreName} · ${formatKg(st.reserveKg)}) — LIBERAR GRÁTIS!`;
+        border = "#fbbf24";
+        bg = "rgba(6, 78, 59, 0.96)";
+        txt = "#fef08a";
+      } else {
+        const canBuy = mineSave.cash >= st.unlockCost;
+        label = `🔓 Poço ${st.id} (${st.oreName} · ${formatKg(st.reserveKg)}) — ${formatMoney(st.unlockCost)}`;
+        border = canBuy ? "#34d399" : "#64748b";
+        bg = canBuy ? "rgba(6, 78, 59, 0.94)" : "rgba(15, 23, 42, 0.90)";
+        txt = canBuy ? "#ecfdf5" : "#cbd5e1";
+      }
+
       mineHitTargets.unlockBtn = drawPill(
         unlockPos.x,
         unlockPos.y,
         label,
-        canBuy ? "#34d399" : "#64748b",
-        canBuy ? "rgba(6, 78, 59, 0.94)" : "rgba(15, 23, 42, 0.90)",
-        canBuy ? "#ecfdf5" : "#cbd5e1",
-        view.w < 460 ? 11 : 13
+        border,
+        bg,
+        txt,
+        view.w < 460 ? 10.5 : 12.5
       );
     }
   }

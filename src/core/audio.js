@@ -139,5 +139,12 @@ export const audio = {
     if (!this.canPlay("mgrPower", 250)) return;
     this.tone(392, 587, 0.10, "triangle", 0.075, 0);
     this.tone(587, 987, 0.16, "triangle", 0.08, 0.08);
+  },
+
+  playShaftClear() {
+    if (!this.canPlay("shaftClear", 300)) return;
+    this.tone(523.25, 587.33, 0.10, "triangle", 0.075, 0);
+    this.tone(659.25, 783.99, 0.12, "triangle", 0.08, 0.08);
+    this.tone(1046.5, 1174.66, 0.18, "sine", 0.085, 0.17);
   }
 };

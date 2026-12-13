@@ -7,8 +7,8 @@ import {
   PART_TIER_COLORS,
   REFINERY_X,
   SHAFT_SPACING,
-  STRATA,
-  getElevatorStats
+  getElevatorStats,
+  getShaftDef
 } from "./config.js";
 import { mineSim } from "./simulation.js";
 import { mineSave } from "./storage.js";
@@ -30,12 +30,12 @@ export function createSurfaceView(scene, lights) {
   leftGround.position.set(ELEVATOR_X - 4.75, -0.65, -0.2);
   group.add(leftGround);
 
-  const rightGround = makeBox(15.2, 1.3, 6.2, 0x3f3930, 0.08, 0.9);
-  rightGround.position.set(ELEVATOR_X + 8.95, -0.65, -0.2);
+  const rightGround = makeBox(16.8, 1.3, 6.2, 0x3f3930, 0.08, 0.9);
+  rightGround.position.set(ELEVATOR_X + 9.75, -0.65, -0.2);
   group.add(rightGround);
 
-  const grassTrim = makeBox(15.2, 0.16, 6.24, 0x2f5336, 0.05, 0.85);
-  grassTrim.position.set(ELEVATOR_X + 8.95, -0.02, -0.2);
+  const grassTrim = makeBox(16.8, 0.16, 6.24, 0x2f5336, 0.05, 0.85);
+  grassTrim.position.set(ELEVATOR_X + 9.75, -0.02, -0.2);
   group.add(grassTrim);
 
   // Steel minecart rails from chute to refinery
@@ -143,6 +143,12 @@ export function createSurfaceView(scene, lights) {
   }
 
   return {
+    applyTheme(mine) {
+      if (!mine?.theme) return;
+      leftGround.material.color.setHex(mine.theme.earthHex);
+      rightGround.material.color.setHex(mine.theme.earthHex);
+      grassTrim.material.color.setHex(mine.theme.grassHex);
+    },
     update() {
       const totalDepth = (mineSave.shafts.length + 1) * SHAFT_SPACING + 4;
       guideL.scale.y = totalDepth;
@@ -181,7 +187,7 @@ export function createSurfaceView(scene, lights) {
         elevOreFill.visible = fillRatio > 0.02;
         elevOreFill.scale.y = Math.max(0.08, fillRatio);
         elevOreFill.position.y = elevBaseOreY - 0.18 * (1 - fillRatio);
-        const topStratum = STRATA[Math.max(0, (mineSim.elevator.targetShaft >= 0 ? mineSim.elevator.targetShaft : 0))];
+        const topStratum = getShaftDef(mineSave.currentMineIdx, Math.max(0, mineSim.elevator.targetShaft));
         if (topStratum && elevOreFill.material) {
           elevOreFill.material.color.setHex(topStratum.oreHex);
           elevOreFill.material.emissive.setHex(topStratum.emissiveHex);
@@ -215,11 +221,11 @@ export function createSurfaceView(scene, lights) {
         if (cv.wheels) cv.wheels.rotation.z = simCart.wheelAngle;
         if (cv.cargo) {
           cv.cargo.visible = simCart.loadKg > 0.2;
-          cv.cargo.scale.y = Math.max(0.2, Math.min(1.1, simCart.loadKg / 20));
+          cv.cargo.scale.y = Math.max(0.2, Math.min(1.1, simCart.loadKg / Math.max(10, elevStats.capacityKg * 0.45)));
         }
         const body = cv.mesh.getObjectByName("cart_body");
-        if (body && body.material && (mineSave.parts.cart || 0) > 0) {
-          body.material.color.setHex(cartCol);
+        if (body && body.material) {
+          body.material.color.setHex((mineSave.parts.cart || 0) > 0 ? cartCol : 0xf59e0b);
         }
       }
     }

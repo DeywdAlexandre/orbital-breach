@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Portal Arcade 3D — ORBITAL BREACH & DEEP CORE TYCOON</title>
+  <meta name="theme-color" content="#060f1c" />
+  <meta name="description" content="Portal Arcade 3D — Orbital Breach e Deep Core Tycoon em WebGL 3D com suporte PWA offline." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Portal 3D" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306101c'/%3E%3Cpolygon points='32,10 54,50 32,42 10,50' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles/main.css" />
   <link rel="stylesheet" href="./styles/overlays.css" />
@@ -22,6 +31,7 @@
           <div class="hub-kicker">PORTAL ARCADE 3D · TOUCH &amp; DESKTOP</div>
           <h1 class="hub-title">ESCOLHA SEU JOGO</h1>
           <p class="hub-sub">Motores WebGL com peças Sculta 3D e progresso salvo automaticamente</p>
+          <button type="button" class="hub-install-btn hidden" id="btnInstallPwa">📲 Instalar App</button>
         </header>
 
         <div class="hub-grid">
@@ -45,7 +55,7 @@
                 <span class="hub-icon">⛏️</span>
               </div>
               <h2 class="hub-card-title">DEEP CORE TYCOON</h2>
-              <p class="hub-card-desc">Escave poços do Carvão ao Núcleo Quântico, evolua o elevador central, brocas, vagonetes e contrate gerentes.</p>
+              <p class="hub-card-desc">Escave veios finitos em 5 minas distintas, avance as galerias na rocha, cumpra a missão de cada mina e ganhe cristais permanentes.</p>
             </div>
             <div class="hub-stats-row" id="hubMineStats"></div>
             <button type="button" class="hub-play-btn" id="btnPlayMine">JOGAR DEEP CORE TYCOON</button>
@@ -173,15 +183,38 @@
 
     <!-- DEEP CORE TYCOON: UI Root -->
     <div class="mn-root hidden" id="mineUiRoot">
-      <div class="mn-top-bar">
-        <div class="mn-stats-cluster">
-          <div class="mn-pill mn-cash-pill" id="mnCashVal">$25</div>
-          <div class="mn-pill mn-rate-pill" id="mnRateVal">+$0/s</div>
-          <div class="mn-pill mn-crystal-pill" id="mnCrystalVal">💎 0</div>
+      <div class="mn-top-stack">
+        <div class="mn-top-bar">
+          <div class="mn-stats-cluster">
+            <div class="mn-pill mn-cash-pill" id="mnCashVal">$40</div>
+            <div class="mn-pill mn-rate-pill" id="mnRateVal">+$0/s</div>
+            <div class="mn-pill mn-crystal-pill" id="mnCrystalVal">💎 0</div>
+          </div>
+          <div class="mn-top-actions">
+            <button type="button" class="mn-btn-small mn-map-btn" id="btnMineMap">🗺 Minas</button>
+            <button type="button" class="mn-btn-small" id="btnMineMute" aria-label="Alternar som">🔊</button>
+            <button type="button" class="mn-btn-small" id="btnMineToHub">⇄ Jogos</button>
+          </div>
         </div>
-        <div class="mn-top-actions">
-          <button type="button" class="mn-btn-small" id="btnMineMute" aria-label="Alternar som">🔊</button>
-          <button type="button" class="mn-btn-small" id="btnMineToHub">⇄ Jogos</button>
+
+        <div class="mn-mission-bar" id="mnMissionBar">
+          <div class="mn-mission-top">
+            <div class="mn-mission-title-wrap">
+              <span class="mn-mission-badge" id="mnMineBadge">MINA 1/5</span>
+              <strong class="mn-mission-name" id="mnMineName">Encosta Carbonífera</strong>
+            </div>
+            <div class="mn-mission-metrics">
+              <span class="mn-mission-shafts" id="mnMissionShafts">Poços 0/4</span>
+              <span class="mn-mission-pct" id="mnMissionPct">0%</span>
+            </div>
+          </div>
+          <div class="mn-mission-track">
+            <div class="mn-mission-fill" id="mnMissionFill"></div>
+          </div>
+          <div class="mn-mission-bottom">
+            <span class="mn-mission-hint" id="mnMissionHint">Esgote todos os 4 veios para avançar.</span>
+            <button type="button" class="mn-advance-quick hidden" id="btnMineAdvanceQuick">PRÓXIMA MINA ▶</button>
+          </div>
         </div>
       </div>
 
@@ -211,14 +244,70 @@
       <div class="ob-overlay hidden" id="mineOfflineModal">
         <div class="ob-modal ob-modal-compact">
           <h2 class="ob-result-title" style="color:#fbbf24;">TURNO CONCLUÍDO!</h2>
-          <p class="ob-subtitle ob-mb-8">Sua equipe continuou escavando enquanto você esteve fora:</p>
+          <p class="ob-subtitle ob-mb-8" id="mnOfflineSub">Sua equipe continuou escavando enquanto você esteve fora:</p>
           <div class="ob-stat-card" style="margin-bottom:14px;">
             <div class="ob-stat-val ob-text-gold" id="mnOfflineAmount">$0</div>
-            <div class="ob-stat-lbl">Produção Offline</div>
+            <div class="ob-stat-lbl" id="mnOfflineKg">Produção Offline</div>
           </div>
           <button type="button" class="ob-primary-btn" id="btnClaimOffline">COLETAR LUCRO</button>
         </div>
       </div>
+
+      <!-- Mine Completion Modal -->
+      <div class="ob-overlay hidden" id="mineCompleteModal">
+        <div class="ob-modal ob-modal-compact">
+          <h2 class="ob-result-title" id="mnCompleteTitle" style="color:#34d399;">MINA ESGOTADA!</h2>
+          <p class="ob-subtitle ob-mb-8" id="mnCompleteSub">100% da reserva mineral foi extraída e refinada.</p>
+
+          <div class="mn-complete-grid">
+            <div class="ob-stat-card">
+              <div class="ob-stat-val" id="mnCompleteOre">0 kg</div>
+              <div class="ob-stat-lbl">Minério Entregue</div>
+            </div>
+            <div class="ob-stat-card">
+              <div class="ob-stat-val ob-text-gold" id="mnCompleteCash">$0</div>
+              <div class="ob-stat-lbl">Receita da Mina</div>
+            </div>
+            <div class="ob-stat-card">
+              <div class="ob-stat-val ob-text-cyan" id="mnCompleteCrystals">+0 💎</div>
+              <div class="ob-stat-lbl">Cristais Ganhos</div>
+            </div>
+            <div class="ob-stat-card">
+              <div class="ob-stat-val" id="mnCompleteTime">0:00</div>
+              <div class="ob-stat-lbl">Tempo</div>
+            </div>
+          </div>
+
+          <div class="ob-btn-stack">
+            <button type="button" class="ob-primary-btn" id="btnMineCompleteNext">AVANÇAR PARA PRÓXIMA MINA ▶</button>
+            <button type="button" class="ob-secondary-btn" id="btnMineCompleteReplay">Rejogar esta Mina</button>
+            <button type="button" class="ob-secondary-btn" id="btnMineCompleteStay">Continuar Inspecionando</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mine Campaign Map & Mission Modal -->
+      <div class="ob-overlay hidden" id="mineMapModal">
+        <div class="ob-modal">
+          <div class="ob-header">
+            <div>
+              <h2 class="ob-title" style="font-size:19px;">MAPA DE EXPEDIÇÃO</h2>
+              <p class="ob-subtitle">Esgote cada mina para desbloquear a próxima camada e ganhar 💎</p>
+            </div>
+            <button type="button" class="mn-modal-close" id="btnCloseMineMap" aria-label="Fechar mapa">✕</button>
+          </div>
+
+          <div class="mn-map-checklist" id="mnMapChecklist"></div>
+          <p class="ob-section-label" style="margin-top:10px;">Minas da Campanha</p>
+          <div class="mn-map-list" id="mnMapList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PWA Update Toast -->
+    <div class="pwa-toast hidden" id="pwaUpdateToast" role="status" aria-live="polite">
+      <span id="pwaToastText">Nova versão disponível</span>
+      <button type="button" class="pwa-toast-btn" id="btnPwaReload">Atualizar</button>
     </div>
   </div>
 

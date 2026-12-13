@@ -61,6 +61,21 @@ export function createAnimatedWorker() {
       faceDir += (targetDir - faceDir) * 0.22;
       root.rotation.y = faceDir > 0 ? 0 : Math.PI;
 
+      if (phase === "rest") {
+        const breath = Math.sin(stride) * 0.04;
+        applyPose("torso", 0.02 + breath, 0, 0);
+        applyPose("head", -0.05 + breath * 0.5, Math.sin(stride * 0.5) * 0.08, 0);
+        applyPose("upperArmR", -0.24, 0.12, -0.06);
+        applyPose("lowerArmR", -0.32, 0, 0);
+        applyPose("upperArmL", -0.18, -0.08, 0.05);
+        applyPose("lowerArmL", -0.25, 0, 0);
+        applyPose("upperLegL", 0.04, 0, 0);
+        applyPose("upperLegR", -0.04, 0, 0);
+        applyPose("lowerLegL", -0.04, 0, 0);
+        applyPose("lowerLegR", -0.04, 0, 0);
+        return;
+      }
+
       if (phase === "mining") {
         const swing = Math.sin(stride);
         const strike = Math.max(0, swing) * 1.15 - 0.35;

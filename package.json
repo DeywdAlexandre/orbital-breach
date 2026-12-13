@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "fetch-assets": "node scripts/fetch-assets.mjs",
-    "build-sculta": "node scripts/build-sculta.mjs"
+    "build-sculta": "node scripts/build-sculta.mjs",
+    "deploy:pages": "node scripts/deploy-gh-pages.mjs"
   },
   "dependencies": {
     "three": "^0.174.0"

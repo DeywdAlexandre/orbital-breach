@@ -2,6 +2,7 @@ import { hideHubOverlay, initHub, showHubOverlay } from "./app/hub.js";
 import { getActiveGame, isMineActive, isOrbitalActive, setActiveGame } from "./core/appRouter.js";
 import { cam, clearOverlay2d, resizeCanvas } from "./core/camera.js";
 import { initInput } from "./core/input.js";
+import { initPwa } from "./core/pwa.js";
 import { clearSharedCanvas } from "./core/webgl.js";
 import { getAppMode, state } from "./game/state.js";
 import { registerEndHandlers, startMission, updateGame } from "./game/simulation.js";
@@ -22,6 +23,7 @@ import {
 
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
+initPwa();
 
 let lastTime = performance.now();
 let orbitalHudAccum = 0;

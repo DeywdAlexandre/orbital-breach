@@ -3,7 +3,7 @@
 ## Modelos Autorais em Sculta (`wrong-nebula/sculta`)
 - **ORBITAL BREACH — Arquitetura da Pista Orbital e Portões (`sculta_highway_segment.glb`, `sculta_highway_pylon.glb`, `sculta_gate_portal.glb`)**
   - Gerados via scripts paramétricos em [`scripts/sculta/`](./scripts/sculta) utilizando o motor headless **Sculta (`0.4.6`)**.
-- **DEEP CORE TYCOON — Maquinário e Estruturas da Mina (`sculta_mine_headframe.glb`, `sculta_mine_elevator.glb`, `sculta_mine_drill.glb`, `sculta_mine_cart.glb`, `sculta_mine_refinery.glb`, `sculta_mine_pickaxe.glb`)**
+- **DEEP CORE TYCOON — Maquinário e Estruturas da Mina (`sculta_mine_headframe.glb`, `sculta_mine_elevator.glb`, `sculta_mine_drill.glb`, `sculta_mine_cart.glb`, `sculta_mine_refinery.glb`, `sculta_mine_pickaxe.glb`, `sculta_mine_tunnel_rib.glb`)**
   - Gerados via scripts paramétricos em [`scripts/sculta/`](./scripts/sculta) utilizando engrenagens evolventes, roscas helicoidais e montagens PBR multi-peça no **Sculta (`0.4.6`)**.
 
 ## Assets de Terceiros (CC0 1.0 Universal / Domínio Público)

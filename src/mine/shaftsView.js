@@ -2,94 +2,133 @@ import * as THREE from "three";
 import { cloneMineModel, cloneUniqueMaterials, wrapInCenteredPivot } from "./assets.js";
 import {
   CHUTE_X,
-  DRILL_X,
   PART_TIER_COLORS,
-  ROCK_FACE_X,
+  ROCK_FACE_START_X,
   SHAFT_SPACING,
-  STRATA
+  TUNNEL_RIB_STATIONS,
+  getMineDef
 } from "./config.js";
 import { mineSim } from "./simulation.js";
 import { mineSave } from "./storage.js";
 import { createAnimatedWorker } from "./workerAnim.js";
 
-function buildShaftBay(idx) {
-  const st = STRATA[idx];
+function buildShaftBay(idx, mine) {
+  const st = mine.shafts[idx];
   const bay = new THREE.Group();
   const baseY = -(idx + 1) * SHAFT_SPACING;
   bay.position.set(0, baseY, 0);
 
-  // Back carved cavern wall & rock ceiling/floor slab
+  // Wide back cavern wall & rock floor slab covering the full advancing gallery
   const backWall = new THREE.Mesh(
-    new THREE.BoxGeometry(11.6, SHAFT_SPACING - 0.3, 0.8),
+    new THREE.BoxGeometry(14.0, SHAFT_SPACING - 0.3, 0.8),
     new THREE.MeshStandardMaterial({ color: st.wallHex, roughness: 0.92, metalness: 0.08 })
   );
-  backWall.position.set(3.2, SHAFT_SPACING * 0.5, -1.55);
+  backWall.position.set(5.65, SHAFT_SPACING * 0.5, -1.58);
   backWall.receiveShadow = true;
   bay.add(backWall);
 
   const floorMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(9.6, 0.44, 2.9),
+    new THREE.BoxGeometry(14.0, 0.44, 2.9),
     new THREE.MeshStandardMaterial({ color: st.rockHex, roughness: 0.85, metalness: 0.14 })
   );
-  floorMesh.position.set(2.9, -0.22, -0.15);
+  floorMesh.position.set(5.65, -0.22, -0.15);
   floorMesh.receiveShadow = true;
   bay.add(floorMesh);
 
-  // Floor walkway steel plate
+  // Dynamic extending steel floor plate (scaled horizontally from x = -0.55 to visualFaceX)
   const deckMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(7.2, 0.08, 1.35),
+    new THREE.BoxGeometry(1, 0.08, 1.38),
     new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.42 })
   );
-  deckMesh.position.set(2.8, 0.04, 0.1);
+  deckMesh.position.set(1.1, 0.04, 0.1);
+  deckMesh.receiveShadow = true;
   bay.add(deckMesh);
 
-  // Structural beams (industrial steel for 1..5, emissive hi-tech struts for 6..10)
+  // Dynamic extending overhead tunnel header beam & optional hi-tech neon strip
   const beamMat = new THREE.MeshStandardMaterial({
     color: st.beamStyle === "hitech" ? 0x1e293b : 0x4b3621,
-    metalness: st.beamStyle === "hitech" ? 0.84 : 0.25,
-    roughness: st.beamStyle === "hitech" ? 0.28 : 0.78
+    metalness: st.beamStyle === "hitech" ? 0.84 : 0.28,
+    roughness: st.beamStyle === "hitech" ? 0.28 : 0.74
   });
-  for (const bx of [-0.15, 2.25, 4.75]) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.65, 0.26), beamMat);
-    col.position.set(bx, 1.82, -0.82);
-    bay.add(col);
-  }
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.26, 1.45), beamMat);
-  lintel.position.set(2.9, 3.65, -0.3);
-  bay.add(lintel);
+  const lintelMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.24, 1.48), beamMat);
+  lintelMesh.position.set(1.1, 3.68, -0.32);
+  bay.add(lintelMesh);
 
+  let neonStrip = null;
   if (st.beamStyle === "hitech") {
-    const neonStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(6.8, 0.09, 0.12),
+    neonStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 0.09, 0.12),
       new THREE.MeshStandardMaterial({
         color: st.oreHex,
         emissive: st.emissiveHex,
-        emissiveIntensity: 2.2
+        emissiveIntensity: 2.0
       })
     );
-    neonStrip.position.set(2.9, 3.48, 0.35);
+    neonStrip.position.set(1.1, 3.50, 0.36);
     bay.add(neonStrip);
-  } else {
-    const torch = cloneMineModel("mine_torch");
-    if (torch) {
-      torch.position.set(2.25, 2.05, -0.62);
-      bay.add(torch);
-    }
   }
 
-  // Right excavation rock + ore crystal cluster at ROCK_FACE_X
+  // Modular Sculta Shoring Arches that pop in as the rock face advances
+  const ribs = [];
+  for (let sIdx = 0; sIdx < TUNNEL_RIB_STATIONS.length; sIdx++) {
+    const stationX = TUNNEL_RIB_STATIONS[sIdx];
+    const ribGroup = new THREE.Group();
+    ribGroup.position.set(stationX, 0, 0);
+
+    const ribModel = cloneMineModel("mine_tunnel_rib");
+    let lampMesh = null;
+    if (ribModel) {
+      cloneUniqueMaterials(ribModel);
+      lampMesh = ribModel.getObjectByName("rib_lamp");
+      if (lampMesh?.material) {
+        lampMesh.material.color.setHex(st.oreHex);
+        lampMesh.material.emissive.setHex(st.emissiveHex);
+        lampMesh.material.emissiveIntensity = st.beamStyle === "hitech" ? 2.2 : 1.65;
+      }
+      ribGroup.add(ribModel);
+    }
+
+    if (st.beamStyle !== "hitech" && sIdx % 2 === 0) {
+      const torch = cloneMineModel("mine_torch");
+      if (torch) {
+        torch.position.set(0.24, 2.05, -0.74);
+        ribGroup.add(torch);
+      }
+    }
+
+    const startRevealed = sIdx === 0;
+    ribGroup.visible = startRevealed;
+    ribGroup.scale.set(1, startRevealed ? 1 : 0.05, startRevealed ? 1 : 0.05);
+    bay.add(ribGroup);
+    ribs.push({
+      stationX,
+      thresholdX: sIdx === 0 ? 0 : stationX + 0.25,
+      group: ribGroup,
+      lampMesh,
+      revealed: startRevealed,
+      revealAnim: startRevealed ? 1 : 0
+    });
+  }
+
+  // Moving excavation rock face group (slides rightward as reserveKg drains)
+  const faceGroup = new THREE.Group();
+  faceGroup.position.set(ROCK_FACE_START_X, 0, 0);
+  bay.add(faceGroup);
+
   const rockWall = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, SHAFT_SPACING - 0.1, 2.9),
+    new THREE.BoxGeometry(7.2, SHAFT_SPACING - 0.08, 2.95),
     new THREE.MeshStandardMaterial({ color: st.rockHex, roughness: 0.9 })
   );
-  rockWall.position.set(ROCK_FACE_X + 1.35, SHAFT_SPACING * 0.5 - 0.2, -0.15);
-  bay.add(rockWall);
+  rockWall.position.set(3.60, SHAFT_SPACING * 0.5 - 0.20, -0.15);
+  rockWall.castShadow = true;
+  rockWall.receiveShadow = true;
+  faceGroup.add(rockWall);
 
   const rockChunk = cloneMineModel(idx % 2 === 0 ? "mine_rock_1" : "mine_rock_2");
   if (rockChunk) {
-    rockChunk.position.set(ROCK_FACE_X - 0.1, 0, -0.2);
+    rockChunk.position.set(-0.08, 0, -0.20);
     rockChunk.scale.multiplyScalar(1.45);
-    bay.add(rockChunk);
+    faceGroup.add(rockChunk);
   }
 
   const crystal = cloneMineModel(idx % 2 === 0 ? "mine_crystal_1" : "mine_crystal_2");
@@ -99,22 +138,48 @@ function buildShaftBay(idx) {
       if (o.isMesh && o.material) {
         o.material.color.setHex(st.oreHex);
         o.material.emissive.setHex(st.emissiveHex);
-        o.material.emissiveIntensity = st.beamStyle === "hitech" ? 1.5 : 0.45;
+        o.material.emissiveIntensity = st.beamStyle === "hitech" ? 1.5 : 0.48;
       }
     });
-    crystal.position.set(ROCK_FACE_X - 0.18, 0.65, 0.35);
+    crystal.position.set(-0.18, 0.72, 0.35);
     crystal.rotation.z = 0.42;
-    bay.add(crystal);
+    faceGroup.add(crystal);
   }
 
-  // Chute ore bin (Quaternius Chest_Ingots) at CHUTE_X
+  const depletedStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 2.5, 0.24),
+    new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      emissive: 0x10b981,
+      emissiveIntensity: 1.8
+    })
+  );
+  depletedStrip.position.set(-0.02, 1.55, 0.45);
+  depletedStrip.visible = false;
+  faceGroup.add(depletedStrip);
+
+  // Chute ore bin (Quaternius Chest_Ingots) + dynamic ore mound at CHUTE_X
   const bin = cloneMineModel("mine_chest");
   if (bin) {
     bin.position.set(CHUTE_X - 0.18, 0.05, 0.05);
     bay.add(bin);
   }
 
-  // Sculta Mechanical Shaft Drill Rig (auger spins around its centered pivot!)
+  const chuteOreMound = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.28, 0),
+    new THREE.MeshStandardMaterial({
+      color: st.oreHex,
+      emissive: st.emissiveHex,
+      emissiveIntensity: 0.42,
+      roughness: 0.45,
+      metalness: 0.45
+    })
+  );
+  chuteOreMound.position.set(CHUTE_X - 0.18, 0.54, 0.05);
+  chuteOreMound.visible = false;
+  bay.add(chuteOreMound);
+
+  // Advancing Sculta Mechanical Shaft Drill Rig
   let augerPivot = null;
   let coreGlowMesh = null;
   const drill = cloneMineModel("mine_drill");
@@ -123,19 +188,32 @@ function buildShaftBay(idx) {
     const auger = drill.getObjectByName("auger_bit");
     if (auger) augerPivot = wrapInCenteredPivot(auger);
     coreGlowMesh = drill.getObjectByName("core_glow");
-    drill.position.set(DRILL_X, 0.05, -0.42);
+    drill.position.set(ROCK_FACE_START_X - 1.50, 0.05, -0.42);
     drill.scale.setScalar(0.88);
     bay.add(drill);
   }
 
-  const bayLight = new THREE.PointLight(st.emissiveHex, st.beamStyle === "hitech" ? 2.8 : 2.1, 11.5, 1.55);
-  bayLight.position.set(2.9, 2.8, 1.4);
+  const bayLight = new THREE.PointLight(st.emissiveHex, st.beamStyle === "hitech" ? 2.8 : 2.1, 13.0, 1.45);
+  bayLight.position.set(2.4, 2.8, 1.45);
   bay.add(bayLight);
 
   return {
     bay,
+    st,
+    baseY,
+    deckMesh,
+    lintelMesh,
+    neonStrip,
+    ribs,
+    faceGroup,
+    crystal,
+    depletedStrip,
+    chuteOreMound,
+    drill,
     augerPivot,
     coreGlowMesh,
+    bayLight,
+    drillRetract: 0,
     workers: []
   };
 }
@@ -144,7 +222,7 @@ export function createShaftsView(scene, vfxTextures) {
   const group = new THREE.Group();
   scene.add(group);
 
-  // Left & right framing earth walls outside shaft
+  // Left framing earth wall outside elevator shaft
   const leftRockWall = new THREE.Mesh(
     new THREE.BoxGeometry(5.6, 86, 4.2),
     new THREE.MeshStandardMaterial({ color: 0x1e1d1c, roughness: 0.94 })
@@ -154,13 +232,14 @@ export function createShaftsView(scene, vfxTextures) {
 
   // Locked "next shaft" solid bedrock preview slab below deepest unlocked shaft
   const lockedBlock = new THREE.Mesh(
-    new THREE.BoxGeometry(10.6, SHAFT_SPACING - 0.3, 2.7),
+    new THREE.BoxGeometry(13.6, SHAFT_SPACING - 0.3, 2.7),
     new THREE.MeshStandardMaterial({ color: 0x1a202c, roughness: 0.92 })
   );
-  lockedBlock.position.set(3.2, -2 * SHAFT_SPACING + 2.4, -0.2);
+  lockedBlock.position.set(5.65, -2 * SHAFT_SPACING + 2.4, -0.2);
   group.add(lockedBlock);
 
   const builtBays = [];
+  let builtMineIdx = -1;
 
   // Particle spark / coin burst pool using Kenney textures
   const particles = [];
@@ -172,7 +251,7 @@ export function createShaftsView(scene, vfxTextures) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 42; i++) {
     const sp = new THREE.Sprite(sparkMat.clone());
     sp.visible = false;
     group.add(sp);
@@ -199,20 +278,32 @@ export function createShaftsView(scene, vfxTextures) {
   }
 
   return {
+    applyTheme(mine) {
+      if (!mine?.theme) return;
+      leftRockWall.material.color.setHex(mine.theme.leftWallHex);
+      lockedBlock.material.color.setHex(mine.theme.leftWallHex);
+    },
     resetBays() {
       while (builtBays.length > 0) {
         const b = builtBays.pop();
         group.remove(b.bay);
       }
+      builtMineIdx = -1;
     },
     update(dt) {
-      // Rebuild / shrink bays on prestige reset
+      const mine = getMineDef(mineSave.currentMineIdx);
+      if (builtMineIdx !== mineSave.currentMineIdx) {
+        this.resetBays();
+        this.applyTheme(mine);
+        builtMineIdx = mineSave.currentMineIdx;
+      }
       if (builtBays.length > mineSave.shafts.length) {
         this.resetBays();
+        builtMineIdx = mineSave.currentMineIdx;
       }
-      while (builtBays.length < mineSave.shafts.length) {
+      while (builtBays.length < mineSave.shafts.length && builtBays.length < mine.shafts.length) {
         const idx = builtBays.length;
-        const b = buildShaftBay(idx);
+        const b = buildShaftBay(idx, mine);
         group.add(b.bay);
         builtBays.push(b);
       }
@@ -225,14 +316,97 @@ export function createShaftsView(scene, vfxTextures) {
         const simSh = mineSim.shafts[i];
         if (!simSh) continue;
 
+        const faceX = simSh.visualFaceX;
+        const shakeX = simSh.wallShake > 0 ? Math.sin(mineSim.elapsed * 58) * 0.06 * simSh.wallShake : 0;
+
+        // Extend deck, overhead beam, and hi-tech neon strip to match advancing rock face
+        const span = Math.max(0.8, faceX + 0.55);
+        const spanCenter = -0.55 + span * 0.5;
+        bv.deckMesh.scale.x = span;
+        bv.deckMesh.position.x = spanCenter;
+        bv.lintelMesh.scale.x = span;
+        bv.lintelMesh.position.x = spanCenter;
+        if (bv.neonStrip) {
+          const nSpan = Math.max(0.4, span - 0.25);
+          bv.neonStrip.scale.x = nSpan;
+          bv.neonStrip.position.x = -0.45 + nSpan * 0.5;
+          bv.neonStrip.material.emissive.setHex(simSh.depleted ? 0x10b981 : bv.st.emissiveHex);
+          bv.neonStrip.material.emissiveIntensity = simSh.depleted ? 0.95 : 2.1;
+        }
+
+        // Reveal Sculta tunnel shoring ribs progressively as wall advances
+        for (let rIdx = 0; rIdx < bv.ribs.length; rIdx++) {
+          const rib = bv.ribs[rIdx];
+          if (!rib.revealed && faceX >= rib.thresholdX) {
+            rib.revealed = true;
+            rib.group.visible = true;
+            spawnParticleBurst(rib.stationX, bv.baseY + 2.1, -0.35, bv.st.emissiveHex, 4);
+          }
+          if (rib.revealed && rib.revealAnim < 1) {
+            rib.revealAnim = Math.min(1, rib.revealAnim + dt * 4.5);
+            const s = 0.08 + 0.92 * (1 - Math.pow(1 - rib.revealAnim, 3));
+            rib.group.scale.set(1, s, s);
+          }
+          if (rib.lampMesh?.material) {
+            if (simSh.depleted) {
+              rib.lampMesh.material.color.setHex(0x6ee7b7);
+              rib.lampMesh.material.emissive.setHex(0x10b981);
+              rib.lampMesh.material.emissiveIntensity = 1.2;
+            } else {
+              rib.lampMesh.material.color.setHex(bv.st.oreHex);
+              rib.lampMesh.material.emissive.setHex(bv.st.emissiveHex);
+              rib.lampMesh.material.emissiveIntensity = bv.st.beamStyle === "hitech" ? 2.2 : 1.65;
+            }
+          }
+        }
+
+        // Move rock face & update crystal depletion state
+        bv.faceGroup.position.x = faceX + shakeX;
+        if (bv.crystal) {
+          bv.crystal.visible = !simSh.depleted;
+          if (!simSh.depleted) {
+            const cScale = Math.max(0.32, 1.0 - simSh.progress * 0.72);
+            bv.crystal.scale.setScalar(cScale);
+          }
+        }
+        bv.depletedStrip.visible = Boolean(simSh.depleted);
+
+        // Chute ore mound indicator
+        if (bv.chuteOreMound) {
+          bv.chuteOreMound.visible = simSh.storedKg > 0.05;
+          if (bv.chuteOreMound.visible) {
+            const mScale = Math.min(1.35, 0.38 + (simSh.storedKg / Math.max(10, simSh.maxReserveKg * 0.12)) * 0.9);
+            bv.chuteOreMound.scale.set(mScale, mScale * 0.8, mScale);
+          }
+        }
+
+        // Advancing / retracting Sculta Drill Rig
+        const targetRetract = simSh.depleted ? 0.42 : 0;
+        bv.drillRetract += (targetRetract - bv.drillRetract) * Math.min(1, dt * 4.0);
+        if (bv.drill) {
+          bv.drill.position.x = faceX - 1.50 - bv.drillRetract;
+        }
         if (bv.augerPivot) {
           bv.augerPivot.rotation.x = simSh.drillSpin;
         }
         if (bv.coreGlowMesh && bv.coreGlowMesh.material) {
-          bv.coreGlowMesh.material.emissive.setHex(drillGlowHex);
-          bv.coreGlowMesh.material.emissiveIntensity = simSh.tapBoostTimer > 0 ? 3.5 : 2.1;
+          if (simSh.depleted) {
+            bv.coreGlowMesh.material.color.setHex(0x34d399);
+            bv.coreGlowMesh.material.emissive.setHex(0x10b981);
+            bv.coreGlowMesh.material.emissiveIntensity = 0.85;
+          } else {
+            bv.coreGlowMesh.material.color.setHex(drillGlowHex);
+            bv.coreGlowMesh.material.emissive.setHex(drillGlowHex);
+            bv.coreGlowMesh.material.emissiveIntensity = simSh.tapBoostTimer > 0 ? 3.5 : 2.1;
+          }
         }
 
+        // Bay dynamic light follows the excavation face
+        bv.bayLight.position.x = Math.max(2.2, faceX - 1.35);
+        bv.bayLight.color.setHex(simSh.depleted ? 0x34d399 : bv.st.emissiveHex);
+        bv.bayLight.intensity = simSh.depleted ? 1.45 : (bv.st.beamStyle === "hitech" ? 2.8 : 2.1);
+
+        // Workers
         while (bv.workers.length < simSh.workers.length) {
           const aw = createAnimatedWorker();
           aw.root.position.set(1.2, 0.08, 0.38);
@@ -250,10 +424,10 @@ export function createShaftsView(scene, vfxTextures) {
       }
 
       // Locked next shaft preview slab
-      if (mineSave.shafts.length < STRATA.length) {
+      if (mineSave.shafts.length < mine.shafts.length) {
         const nextIdx = mineSave.shafts.length;
         lockedBlock.visible = true;
-        lockedBlock.position.set(3.2, -(nextIdx + 1) * SHAFT_SPACING + 2.2, -0.2);
+        lockedBlock.position.set(5.65, -(nextIdx + 1) * SHAFT_SPACING + 2.2, -0.2);
       } else {
         lockedBlock.visible = false;
       }
