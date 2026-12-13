@@ -3,10 +3,10 @@ import { state } from "../game/state.js";
 import { assets, cloneModelInstance, getClip } from "./assetLoader.js";
 
 const POOL_SIZES = {
-  swarmer: 34,
-  trooper: 26,
-  mech: 10,
-  bomber: 16
+  swarmer: 52,
+  trooper: 38,
+  mech: 18,
+  bomber: 26
 };
 
 const TYPE_CFG = {

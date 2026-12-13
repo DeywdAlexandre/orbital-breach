@@ -1,7 +1,7 @@
 import { BRIDGE_HALF_W, HORIZON_Z, WEAPONS } from "../config/constants.js";
 import { audio } from "../core/audio.js";
 import { cam } from "../core/camera.js";
-import { state } from "./state.js";
+import { clamp, state } from "./state.js";
 import { addFloatingPopup, spawnBurst, spawnMuzzleFlash, spawnShockwave } from "./spawners.js";
 
 let victoryCb = null;
@@ -324,6 +324,32 @@ export function updateBullets(dt) {
         spawnBurst(b.x, 1.8, boss.z - 1.2, b.color, 3);
         state.bullets.splice(i, 1);
       }
+    }
+  }
+}
+
+export function updateEnemyBullets(dt) {
+  const p = state.player;
+  const hitRadius = clamp(0.62 + Math.sqrt(Math.max(1, p.squadCount)) * 0.09, 0.72, 1.55);
+
+  for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+    const eb = state.enemyBullets[i];
+    eb.x += eb.vx * dt;
+    eb.z -= eb.vz * dt;
+
+    if (eb.z < -3 || Math.abs(eb.x) > BRIDGE_HALF_W + 1.5) {
+      state.enemyBullets.splice(i, 1);
+      continue;
+    }
+
+    if (eb.z <= 0.95 && eb.z >= -1.2 && Math.abs(eb.x - p.x) <= hitRadius + eb.radius) {
+      applySquadDelta(-eb.dmg);
+      p.hitFlash = 1;
+      cam.shake = Math.max(cam.shake, 0.45);
+      audio.playGateBad();
+      spawnBurst(eb.x, 0.9, 0.2, eb.color, 10);
+      addFloatingPopup(eb.x, 2.0, 0.3, `-${eb.dmg}`, "#fb7185", 0.95);
+      state.enemyBullets.splice(i, 1);
     }
   }
 }

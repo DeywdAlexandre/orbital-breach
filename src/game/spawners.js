@@ -103,6 +103,10 @@ function pushEnemyAtWorldX(worldX, zOffset, type, hpMult = 1, extraZ = 0) {
     speed: def.speed,
     radius: def.radius,
     contactDmg: def.contactDmg,
+    fireInterval: def.fireInterval || 0,
+    fireTimer: def.fireInterval ? (0.75 + Math.random() * def.fireInterval * 0.65) : 0,
+    shotDmg: def.shotDmg || 1,
+    shotSpeed: def.shotSpeed || 22,
     score: def.score,
     credits: def.credits,
     color: def.color,
@@ -141,6 +145,11 @@ export function spawnEnemyGrid(type, count, rows, hpMult = 1, zOffset = 0) {
   }
 }
 
+export function spawnEnemyBullet(x, y, z, vx, vz, dmg, color = "#ef4444", radius = 0.24) {
+  if (state.enemyBullets.length >= 96) return;
+  state.enemyBullets.push({ x, y, z, vx, vz, dmg, color, radius });
+}
+
 export function spawnBoss(cfg, hpScale = 1) {
   state.phase = "boss";
   const hp = Math.round(cfg.hp * hpScale);
@@ -158,11 +167,12 @@ export function spawnBoss(cfg, hpScale = 1) {
     targetZ: 25,
     hitW: 3.15,
     hitFlash: 0,
-    attackTimer: 1.8,
+    attackTimer: 1.4,
+    barrageTimer: 2.1,
     attackState: "idle",
     hazardLanes: ["left"],
     stateTimer: 0,
-    summonTimer: 4.5,
+    summonTimer: 3.4,
     podTimer: 10.5,
     beamDamagedTick: false
   };
@@ -172,11 +182,11 @@ export function spawnBoss(cfg, hpScale = 1) {
 
 export function spawnEndlessModule() {
   const tier = state.endlessWaveTier;
-  const hpMult = 1 + (tier - 1) * 0.24;
+  const hpMult = 1 + (tier - 1) * 0.36 + (tier - 1) * (tier - 1) * 0.04;
   const roll = Math.random();
 
-  if (roll < 0.22) {
-    const addAmt = 8 + tier * 2;
+  if (roll < 0.20) {
+    const addAmt = 8 + Math.floor(tier * 2);
     const p1 = nextPairId();
     const p2 = nextPairId();
     const leftFirst = Math.random() < 0.5;
@@ -190,38 +200,40 @@ export function spawnEndlessModule() {
       left: leftFirst ? { op: "mul", val: 2 } : { op: "add", val: addAmt },
       right: leftFirst ? { op: "add", val: addAmt } : { op: "mul", val: 2 }
     }, 22);
-    state.nextEndlessDist += 72;
-  } else if (roll < 0.42) {
-    const maxV = 20 + tier * 4;
+    state.nextEndlessDist += 70;
+  } else if (roll < 0.38) {
+    const maxV = 22 + Math.floor(tier * 4);
     spawnLinkedGatePair(
-      { op: "add", val: -6 - tier, shootable: true, maxVal: maxV, step: 2, dmgPerStep: 28 + tier * 4 },
-      { op: "add", val: 12 + tier * 2, shootable: true, maxVal: maxV, step: 2, dmgPerStep: 28 + tier * 4 }
+      { op: "add", val: -8 - Math.floor(tier), shootable: true, maxVal: maxV, step: 2, dmgPerStep: 36 + Math.round(tier * 6) },
+      { op: "add", val: 12 + Math.floor(tier * 2), shootable: true, maxVal: maxV, step: 2, dmgPerStep: 36 + Math.round(tier * 6) }
     );
     state.nextEndlessDist += 56;
-  } else if (roll < 0.62) {
+  } else if (roll < 0.58) {
     const wKeys = ["shotgun", "gatling", "railgun", "rockets"];
     const wPick = wKeys[Math.floor(Math.random() * wKeys.length)];
     const podType = Math.random() < 0.68 ? "weapon" : (Math.random() < 0.5 ? "drone" : "overdrive");
-    const podHp = Math.round(135 * hpMult);
+    const podHp = Math.round(210 * hpMult);
     const podLeft = Math.random() < 0.5;
     spawnPod(podLeft ? -1.75 : 1.75, 0, podType, podType === "weapon" ? wPick : null, podHp);
-    spawnSingleGate(podLeft ? "right" : "left", { op: "add", val: 10 + tier * 2 });
+    spawnSingleGate(podLeft ? "right" : "left", { op: "add", val: 10 + Math.floor(tier * 2) });
+    spawnEnemyLine("swarmer", 8 + Math.floor(tier * 2), 0, 2.2, hpMult, 8);
     state.nextEndlessDist += 56;
-  } else if (roll < 0.80) {
-    spawnEnemyGrid("swarmer", 10 + tier * 2, 2, hpMult);
-    if (tier >= 2) {
-      spawnEnemyAt(-1.6, 0, "mech", hpMult, 5);
-      spawnEnemyAt(1.6, 0, "mech", hpMult, 5);
+  } else if (roll < 0.82) {
+    spawnEnemyGrid("swarmer", 14 + Math.floor(tier * 3), 2, hpMult);
+    spawnEnemyGrid(tier >= 2.5 ? "bomber" : "trooper", 6 + Math.floor(tier * 1.5), 1, hpMult, 4);
+    if (tier >= 1.6) {
+      spawnEnemyAt(-1.7, 0, "mech", hpMult, 6);
+      spawnEnemyAt(1.7, 0, "mech", hpMult, 6);
     }
-    state.nextEndlessDist += 58;
+    state.nextEndlessDist += 56;
   } else {
     const barLeft = Math.random() < 0.5;
-    spawnBarrier(barLeft ? "left" : "right", Math.round(210 * hpMult), 0);
+    spawnBarrier(barLeft ? "left" : "right", Math.round(340 * hpMult), 0);
     spawnSingleGate(barLeft ? "left" : "right", { op: "mul", val: 2 }, 15);
     spawnSingleGate(barLeft ? "right" : "left", { op: "damage", val: 25 }, 15);
-    state.nextEndlessDist += 60;
+    state.nextEndlessDist += 58;
   }
-  state.endlessWaveTier += 0.22;
+  state.endlessWaveTier += 0.25;
 }
 
 export function spawnBurst(x, y, z, color, count) {

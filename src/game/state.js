@@ -79,6 +79,7 @@ export const state = {
   barriers: [],
   enemies: [],
   bullets: [],
+  enemyBullets: [],
   particles: [],
   shockwaves: [],
   muzzleFlashes: [],
@@ -128,6 +129,7 @@ export function resetMissionState(modeOrSector, saveObj, timelineArr, sectorIdx)
   state.barriers = [];
   state.enemies = [];
   state.bullets = [];
+  state.enemyBullets = [];
   state.particles = [];
   state.shockwaves = [];
   state.muzzleFlashes = [];

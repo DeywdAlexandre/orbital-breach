@@ -3,6 +3,7 @@ import { state } from "../game/state.js";
 import { assets } from "./assetLoader.js";
 
 const MAX_BULLETS = 220;
+const MAX_ENEMY_BULLETS = 96;
 const MAX_MUZZLES = 24;
 const MAX_PARTICLES = 260;
 const MAX_SHOCKWAVES = 24;
@@ -11,13 +12,20 @@ export function createFxView(scene, muzzleLight) {
   const root = new THREE.Group();
   scene.add(root);
 
-  // Bullets InstancedMesh (1 draw call for all projectiles)
+  // Bullets InstancedMesh (1 draw call for all player projectiles)
   const bulletGeo = new THREE.CapsuleGeometry(0.065, 0.52, 4, 6);
   bulletGeo.rotateX(Math.PI * 0.5);
   const bulletMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const bulletInst = new THREE.InstancedMesh(bulletGeo, bulletMat, MAX_BULLETS);
   bulletInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   bulletInst.frustumCulled = false;
+
+  // Enemy plasma orbs InstancedMesh (1 draw call for all enemy projectiles)
+  const ebGeo = new THREE.SphereGeometry(0.24, 10, 8);
+  const ebMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const enemyBulletInst = new THREE.InstancedMesh(ebGeo, ebMat, MAX_ENEMY_BULLETS);
+  enemyBulletInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  enemyBulletInst.frustumCulled = false;
 
   const tmpMat = new THREE.Matrix4();
   const tmpPos = new THREE.Vector3();
@@ -26,13 +34,21 @@ export function createFxView(scene, muzzleLight) {
   const tmpEuler = new THREE.Euler();
   const tmpColor = new THREE.Color(0x38bdf8);
 
-  // Initialize instanceColor buffer before first draw
+  // Initialize instanceColor buffers before first draw
   for (let i = 0; i < MAX_BULLETS; i++) {
     bulletInst.setColorAt(i, tmpColor);
     bulletInst.setMatrixAt(i, tmpMat);
   }
   bulletInst.count = 0;
   root.add(bulletInst);
+
+  tmpColor.setHex(0xef4444);
+  for (let i = 0; i < MAX_ENEMY_BULLETS; i++) {
+    enemyBulletInst.setColorAt(i, tmpColor);
+    enemyBulletInst.setMatrixAt(i, tmpMat);
+  }
+  enemyBulletInst.count = 0;
+  root.add(enemyBulletInst);
 
   // Muzzle flashes pool
   const muzzles = [];
@@ -91,7 +107,7 @@ export function createFxView(scene, muzzleLight) {
 
   return {
     update() {
-      // Update instanced bullets
+      // Update instanced player bullets
       const bCount = Math.min(MAX_BULLETS, state.bullets.length);
       bulletInst.count = bCount;
       for (let i = 0; i < bCount; i++) {
@@ -110,6 +126,26 @@ export function createFxView(scene, muzzleLight) {
       if (bCount > 0) {
         bulletInst.instanceMatrix.needsUpdate = true;
         if (bulletInst.instanceColor) bulletInst.instanceColor.needsUpdate = true;
+      }
+
+      // Update instanced enemy plasma orbs
+      const ebCount = Math.min(MAX_ENEMY_BULLETS, state.enemyBullets.length);
+      enemyBulletInst.count = ebCount;
+      tmpQuat.identity();
+      for (let i = 0; i < ebCount; i++) {
+        const eb = state.enemyBullets[i];
+        tmpPos.set(eb.x, eb.y, -eb.z);
+        const pulse = 1 + Math.sin(state.elapsed * 18 + i) * 0.14;
+        const rScale = (eb.radius / 0.24) * pulse;
+        tmpScale.set(rScale, rScale, rScale * 1.35);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        enemyBulletInst.setMatrixAt(i, tmpMat);
+        tmpColor.set(eb.color || "#ef4444");
+        enemyBulletInst.setColorAt(i, tmpColor);
+      }
+      if (ebCount > 0) {
+        enemyBulletInst.instanceMatrix.needsUpdate = true;
+        if (enemyBulletInst.instanceColor) enemyBulletInst.instanceColor.needsUpdate = true;
       }
 
       // Muzzle flashes + dynamic gun light

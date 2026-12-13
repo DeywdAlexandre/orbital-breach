@@ -11,7 +11,9 @@ import {
   spawnBurst,
   spawnEndlessModule,
   spawnEnemyAt,
+  spawnEnemyBullet,
   spawnEnemyLine,
+  spawnMuzzleFlash,
   spawnPod,
   spawnShockwave
 } from "./spawners.js";
@@ -21,7 +23,8 @@ import {
   fireSquadVolley,
   registerCombatVictoryHandler,
   spawnBullet,
-  updateBullets
+  updateBullets,
+  updateEnemyBullets
 } from "./combat.js";
 import { keysDown } from "../core/input.js";
 
@@ -132,17 +135,36 @@ function updateBarriers(dt, worldSpeed) {
 
 function updateEnemies(dt, worldSpeed) {
   const p = state.player;
+  const squadRadius = clamp(0.75 + Math.sqrt(Math.max(1, p.squadCount)) * 0.06, 0.8, 1.35);
+
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
     e.z -= (worldSpeed * 0.45 + e.speed) * dt;
-    if (e.z < 12 && e.z > 0.5) {
+    if (e.z < 18 && e.z > 0.5) {
       const dx = p.x - e.x;
-      e.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * 1.45);
+      const chaseSpd = (e.type === "swarmer" || e.type === "bomber") ? 2.15 : 1.4;
+      e.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * chaseSpd);
     }
     e.phase += dt * 7;
     if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 7);
 
-    if (e.z <= 0.75 && e.z >= -0.9 && Math.abs(e.x - p.x) <= e.radius + 0.85) {
+    if (e.fireInterval > 0 && e.z > 13 && e.z < 64) {
+      e.fireTimer -= dt;
+      if (e.fireTimer <= 0) {
+        e.fireTimer = e.fireInterval * (0.85 + Math.random() * 0.3);
+        if (e.type === "trooper") {
+          const aimVx = clamp((p.x - e.x) * 0.35, -2.2, 2.2);
+          spawnEnemyBullet(e.x, 1.05, e.z - 0.6, aimVx, e.shotSpeed, e.shotDmg, "#ef4444", 0.24);
+          spawnMuzzleFlash(e.x, 1.05, e.z - 0.5, "#ef4444");
+        } else if (e.type === "mech") {
+          spawnEnemyBullet(e.x - 0.5, 1.55, e.z - 0.7, -2.6, e.shotSpeed, e.shotDmg, "#f97316", 0.34);
+          spawnEnemyBullet(e.x + 0.5, 1.55, e.z - 0.7, 2.6, e.shotSpeed, e.shotDmg, "#f97316", 0.34);
+          spawnMuzzleFlash(e.x, 1.55, e.z - 0.7, "#f97316");
+        }
+      }
+    }
+
+    if (e.z <= 0.75 && e.z >= -0.9 && Math.abs(e.x - p.x) <= e.radius + squadRadius) {
       applySquadDelta(-e.contactDmg);
       p.hitFlash = 1;
       cam.shake = Math.max(cam.shake, 0.65);
@@ -186,14 +208,26 @@ function updateBoss(dt) {
 
   b.summonTimer -= dt;
   if (b.summonTimer <= 0) {
-    b.summonTimer = b.pattern === "emperor" ? 5.2 : 6.8;
-    const hpScale = 1 + (state.sectorIdx - 1) * 0.25;
+    b.summonTimer = b.pattern === "emperor" ? 3.9 : 4.8;
+    const hpScale = 1 + (state.sectorIdx - 1) * 0.28;
     if (b.summon === "mech") {
-      spawnEnemyAt(Math.random() < 0.5 ? -1.7 : 1.7, -30, "mech", hpScale * 0.85);
-      spawnEnemyLine("swarmer", 4, 0, 2.2, hpScale, -32);
+      spawnEnemyAt(-1.7, -30, "mech", hpScale * 0.9);
+      spawnEnemyAt(1.7, -30, "mech", hpScale * 0.9);
+      spawnEnemyLine("swarmer", 7, 0, 2.3, hpScale, -32);
     } else {
-      spawnEnemyLine(b.summon, 5, 0, 2.3, hpScale, -32);
+      spawnEnemyLine(b.summon, 7, 0, 2.4, hpScale, -32);
     }
+  }
+
+  b.barrageTimer -= dt;
+  if (b.barrageTimer <= 0 && b.z < 36) {
+    b.barrageTimer = state.sectorIdx >= 4 ? 1.7 : 2.1;
+    const fanCount = state.sectorIdx >= 4 ? 5 : 3;
+    for (let k = 0; k < fanCount; k++) {
+      const t = fanCount === 1 ? 0 : (k / (fanCount - 1)) * 2 - 1;
+      spawnEnemyBullet(b.x + t * 0.9, 2.3, b.z - 1.2, t * 4.8, 24, 2, "#fb7185", 0.32);
+    }
+    spawnMuzzleFlash(b.x, 2.5, b.z - 1.0, "#fb7185");
   }
 
   b.podTimer -= dt;
@@ -205,7 +239,7 @@ function updateBoss(dt) {
       { type: "weapon", arg: state.sectorIdx >= 4 ? "rockets" : "gatling" }
     ];
     const pick = rewardPool[Math.floor(Math.random() * rewardPool.length)];
-    spawnPod(Math.random() < 0.5 ? -1.75 : 1.75, -34, pick.type, pick.arg, Math.round(95 * (1 + state.sectorIdx * 0.22)));
+    spawnPod(Math.random() < 0.5 ? -1.75 : 1.75, -34, pick.type, pick.arg, Math.round(140 * (1 + state.sectorIdx * 0.25)));
   }
 
   if (b.attackState === "idle") {
@@ -234,7 +268,7 @@ function updateBoss(dt) {
       }
       if (hit) {
         b.beamDamagedTick = true;
-        const dmg = Math.max(3, Math.round(state.player.squadCount * 0.22) + state.sectorIdx);
+        const dmg = Math.max(5, Math.round(state.player.squadCount * 0.3) + state.sectorIdx * 2);
         applySquadDelta(-dmg);
         state.player.hitFlash = 1;
         cam.shake = Math.max(cam.shake, 1.0);
@@ -320,7 +354,7 @@ export function updateGame(dt) {
     } else if (state.distance >= state.nextEndlessBossDist) {
       const bossCycle = Math.floor(state.nextEndlessBossDist / 780);
       const baseBoss = SECTORS[(bossCycle - 1) % SECTORS.length].boss;
-      spawnBoss(baseBoss, 1 + (bossCycle - 1) * 0.55);
+      spawnBoss(baseBoss, 1 + (bossCycle - 1) * 0.75);
       state.nextEndlessBossDist += 840;
     } else if (state.distance >= state.nextEndlessDist) {
       spawnEndlessModule();
@@ -354,6 +388,7 @@ export function updateGame(dt) {
   updateEnemies(dt, worldSpeed);
   updateBoss(dt);
   updateBullets(dt);
+  updateEnemyBullets(dt);
   updateFxEntities(dt);
 
   if (p.squadCount <= 0 && simHooks.onDefeat) {
