@@ -1,0 +1,62 @@
+{
+  "id": "./",
+  "name": "Portal Arcade 3D — Orbital Breach & Deep Core Tycoon",
+  "short_name": "Portal 3D",
+  "description": "Dois jogos WebGL 3D com peças Sculta: atirador tático Orbital Breach e idle tycoon Deep Core Tycoon com suporte offline.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060f1c",
+  "theme_color": "#06101c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Orbital Breach",
+      "short_name": "Orbital",
+      "description": "Iniciar atirador tático 3D na ponte orbital",
+      "url": "./#orbital",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Deep Core Tycoon",
+      "short_name": "Mina 3D",
+      "description": "Abrir campanha de mineração 3D",
+      "url": "./#mine",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
