@@ -29,6 +29,7 @@ export const mineSim = {
     targetShaft: -1,
     loadKg: 0,
     loadValue: 0,
+    batchRemainingKg: 0,
     timer: 0,
     gearAngle: 0,
     direction: 0
@@ -184,7 +185,7 @@ function findNextShaftWithOre(fromIdx = -1) {
   for (let i = mineSim.shafts.length - 1; i >= 0; i--) {
     if (i <= fromIdx) continue;
     const sh = mineSim.shafts[i];
-    if (sh.storedKg >= 0.4) {
+    if (sh.storedKg >= 0.5) {
       const score = sh.storedValue + (i === mineSim.shafts.length - 1 ? 5 : 0);
       if (score > bestWeight) {
         bestWeight = score;
@@ -194,9 +195,16 @@ function findNextShaftWithOre(fromIdx = -1) {
   }
   if (best !== -1) return best;
   for (let i = mineSim.shafts.length - 1; i >= 0; i--) {
-    if (mineSim.shafts[i].storedKg >= 0.4) return i;
+    if (mineSim.shafts[i].storedKg >= 0.5) return i;
   }
   return -1;
+}
+
+function startElevatorLoading(elev, stats) {
+  const sh = mineSim.shafts[elev.targetShaft];
+  elev.batchRemainingKg = sh ? Math.min(sh.storedKg, Math.max(0, stats.capacityKg - elev.loadKg)) : 0;
+  elev.state = "loading";
+  elev.timer = 0;
 }
 
 function updateElevator(dt) {
@@ -210,9 +218,6 @@ function updateElevator(dt) {
     if (targetIdx !== -1) {
       elev.targetShaft = targetIdx;
       elev.state = "moving_down";
-    } else if (mineSim.shafts.length > 0) {
-      elev.targetShaft = 0;
-      elev.state = "moving_down";
     }
   } else if (elev.state === "moving_down") {
     const destY = mineSim.shafts[elev.targetShaft]?.y ?? -SHAFT_SPACING;
@@ -220,40 +225,41 @@ function updateElevator(dt) {
     elev.y -= stats.speed * dt;
     if (elev.y <= destY) {
       elev.y = destY;
-      elev.state = "loading";
-      elev.timer = 0;
+      startElevatorLoading(elev, stats);
     }
   } else if (elev.state === "loading") {
     elev.direction = 0;
     const sh = mineSim.shafts[elev.targetShaft];
-    if (sh && elev.loadKg < stats.capacityKg && sh.storedKg > 0.05) {
-      const takeKg = Math.min(sh.storedKg, stats.capacityKg - elev.loadKg, stats.loadRateKgSec * dt);
+    if (sh && elev.batchRemainingKg > 0.01 && sh.storedKg > 0.01 && elev.loadKg < stats.capacityKg - 0.01) {
+      const takeKg = Math.min(elev.batchRemainingKg, sh.storedKg, stats.capacityKg - elev.loadKg, stats.loadRateKgSec * dt);
       const ratio = sh.storedKg > 0 ? takeKg / sh.storedKg : 0;
       const takeVal = sh.storedValue * ratio;
       sh.storedKg -= takeKg;
       sh.storedValue -= takeVal;
+      if (sh.storedKg <= 0.02) {
+        sh.storedKg = 0;
+        sh.storedValue = 0;
+      }
+      elev.batchRemainingKg = Math.max(0, elev.batchRemainingKg - takeKg);
       elev.loadKg += takeKg;
       elev.loadValue += takeVal;
     } else {
-      elev.timer += dt;
-      if (elev.timer >= 0.16) {
-        if (elev.loadKg < stats.capacityKg * 0.88) {
-          // Check shallower shafts on the way up that have significant ore
-          let upper = -1;
-          for (let j = elev.targetShaft - 1; j >= 0; j--) {
-            if (mineSim.shafts[j].storedKg >= 1.5) {
-              upper = j;
-              break;
-            }
-          }
-          if (upper !== -1) {
-            elev.targetShaft = upper;
-            elev.state = "moving_up_stop";
-            return;
+      if (elev.loadKg < stats.capacityKg * 0.95) {
+        let upper = -1;
+        for (let j = elev.targetShaft - 1; j >= 0; j--) {
+          if (mineSim.shafts[j].storedKg >= 0.6) {
+            upper = j;
+            break;
           }
         }
-        elev.state = "moving_up";
+        if (upper !== -1) {
+          elev.targetShaft = upper;
+          elev.state = "moving_up_stop";
+          return;
+        }
       }
+      elev.batchRemainingKg = 0;
+      elev.state = "moving_up";
     }
   } else if (elev.state === "moving_up_stop") {
     const destY = mineSim.shafts[elev.targetShaft]?.y ?? -SHAFT_SPACING;
@@ -261,8 +267,7 @@ function updateElevator(dt) {
     elev.y += stats.speed * dt;
     if (elev.y >= destY) {
       elev.y = destY;
-      elev.state = "loading";
-      elev.timer = 0;
+      startElevatorLoading(elev, stats);
     }
   } else if (elev.state === "moving_up") {
     elev.direction = 1;
@@ -284,10 +289,15 @@ function updateElevator(dt) {
       mineSim.surfaceOreKg += dropKg;
       mineSim.surfaceOreValue += dropVal;
     } else {
+      if (elev.loadKg > 0) {
+        mineSim.surfaceOreKg += elev.loadKg;
+        mineSim.surfaceOreValue += elev.loadValue;
+      }
       elev.loadKg = 0;
       elev.loadValue = 0;
+      elev.batchRemainingKg = 0;
       elev.timer += dt;
-      if (elev.timer >= 0.14) {
+      if (elev.timer >= 0.1) {
         elev.state = "idle_top";
       }
     }
@@ -313,6 +323,8 @@ function updateCarts(dt) {
         if (c.loadKg >= wh.cartCapKg * 0.96 || mineSim.surfaceOreKg <= 0.1) {
           c.phase = "to_refinery";
         }
+      } else if (c.loadKg > 0.05) {
+        c.phase = "to_refinery";
       }
     } else if (c.phase === "to_refinery") {
       c.x += wh.cartSpeed * dt;
@@ -473,6 +485,7 @@ export function triggerPrestige() {
   mineSim.elevator.y = 0;
   mineSim.elevator.loadKg = 0;
   mineSim.elevator.loadValue = 0;
+  mineSim.elevator.batchRemainingKg = 0;
   mineSim.elevator.state = "idle_top";
   syncSimWithSave();
   audio.playVictory();
