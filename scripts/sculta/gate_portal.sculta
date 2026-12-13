@@ -1,0 +1,24 @@
+# Armored modular math-gate portal frame (nominal span 5.04m, X in [-2.52..2.52], height 2.86m)
+_foot_r = box(0.40, 0.54, 0.28) | bevel(top_rim, 0.05, segs=2) | move(2.34, 0, 0.14)
+_pillar_r = box(0.28, 0.38, 2.22) | bevel(vertical, 0.05) | move(2.36, 0, 1.38)
+_lintel = box(5.16, 0.44, 0.34) | bevel(vertical, 0.08, segs=2) | bevel(top_rim, 0.05) | move(0, 0, 2.66)
+_fin_r = box(0.42, 0.52, 0.16) | move(2.36, 0, 2.66)
+
+portal_frame = _foot_r
+  | add(_foot_r | mirror(x))
+  | add(_pillar_r)
+  | add(_pillar_r | mirror(x))
+  | add(_lintel)
+  | add(_fin_r)
+  | add(_fin_r | mirror(x))
+  | mat("portal_armor", color=(0.11, 0.18, 0.29), metallic=0.84, roughness=0.30)
+
+# Dynamic color emitter strips (recolored per gate type in Three.js via node/material name)
+_strip_r = box(0.05, 0.16, 2.12) | move(2.19, 0, 1.36)
+_strip_top = box(4.40, 0.20, 0.05) | move(0, 0, 2.46)
+_strip_crown = box(4.60, 0.14, 0.06) | move(0, 0, 2.865)
+emitter_strip = _strip_r
+  | add(_strip_r | mirror(x))
+  | add(_strip_top)
+  | add(_strip_crown)
+  | mat("gate_emitter", color=(0.22, 0.78, 1.0), metallic=0.15, roughness=0.22, emissive=(0.22, 0.78, 1.0), emissive_strength=2.2)

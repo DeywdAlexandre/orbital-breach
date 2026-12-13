@@ -1,6 +1,8 @@
 export const STORAGE_KEY = "orbital_breach_v1";
-export const BRIDGE_HALF_W = 3.4;
-export const MAX_PLAYER_X = 2.55;
+export const BRIDGE_HALF_W = 5.4;
+export const LEGACY_BRIDGE_HALF_W = 3.4;
+export const ROAD_SCALE = BRIDGE_HALF_W / LEGACY_BRIDGE_HALF_W;
+export const MAX_PLAYER_X = 4.35;
 export const HORIZON_Z = 95;
 export const BRIDGE_SPEED_BASE = 14.8;
 

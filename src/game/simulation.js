@@ -181,7 +181,7 @@ function updateBoss(dt) {
   if (!b || state.phase !== "boss") return;
 
   b.z += (b.targetZ - b.z) * Math.min(1, dt * 2.8);
-  b.x = Math.sin(state.elapsed * 0.9) * 0.7;
+  b.x = Math.sin(state.elapsed * 0.9) * 1.45;
   if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 6);
 
   b.summonTimer -= dt;
@@ -286,7 +286,7 @@ export function updateGame(dt) {
   if (keysDown.ArrowLeft || keysDown.KeyA) kbDir -= 1;
   if (keysDown.ArrowRight || keysDown.KeyD) kbDir += 1;
   if (kbDir !== 0) {
-    p.targetX = clamp(p.targetX + kbDir * 5.6 * dt, -MAX_PLAYER_X, MAX_PLAYER_X);
+    p.targetX = clamp(p.targetX + kbDir * 8.6 * dt, -MAX_PLAYER_X, MAX_PLAYER_X);
   }
 
   p.x += (p.targetX - p.x) * Math.min(1, dt * 18);

@@ -1,0 +1,37 @@
+# Cyberpunk highway side lighting pylon (mounted at X = +/-6.15 outside curbs)
+# Base pedestal (Z in [-1.10..0.44])
+pylon_base = box(0.76, 0.88, 1.54)
+  | bevel(vertical, 0.10, segs=2)
+  | move(0.32, 0, -0.33)
+  | mat("pylon_base_mat", color=(0.09, 0.14, 0.22), metallic=0.80, roughness=0.38)
+
+# Continuous cantilevered armored spine curving toward bridge edge (-X)
+_spine_prof = extrude2d([
+  (0.06, 0.445),
+  (0.62, 0.445),
+  (0.66, 2.10),
+  (0.42, 4.15),
+  (-0.56, 4.65),
+  (-0.66, 4.38),
+  (0.14, 3.85),
+  (0.14, 1.95)
+], -0.22, 0.22) | rot(90, 0, 0)
+# Side armor recesses (only 0.08m deep on +/-Y faces so core stays solid!)
+_notch_f = box(0.24, 0.12, 0.65) | move(0.38, -0.20, 1.75)
+_notch_b = box(0.24, 0.12, 0.65) | move(0.38, 0.20, 1.75)
+pylon_spine = _spine_prof
+  | cut(_notch_f)
+  | cut(_notch_b)
+  | mat("pylon_gunmetal", color=(0.17, 0.24, 0.36), metallic=0.84, roughness=0.30)
+
+# Vertical neon spine strip (clean clearance at X=0.075) + overhead emitter lamp pod
+_vstrip = box(0.045, 0.11, 1.65) | move(0.085, 0, 2.90)
+_lamp_pod = box(0.44, 0.26, 0.07) | move(-0.34, 0, 4.28)
+pylon_neon = _vstrip
+  | add(_lamp_pod)
+  | mat("pylon_cyan", color=(0.20, 0.78, 1.0), metallic=0.15, roughness=0.2, emissive=(0.20, 0.78, 1.0), emissive_strength=2.3)
+
+# Outer amber industrial beacon fin
+pylon_amber = box(0.10, 0.26, 0.62)
+  | move(0.71, 0, 1.45)
+  | mat("pylon_amber", color=(0.96, 0.62, 0.06), metallic=0.2, roughness=0.25, emissive=(0.96, 0.62, 0.06), emissive_strength=1.8)

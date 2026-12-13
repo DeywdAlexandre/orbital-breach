@@ -1,9 +1,13 @@
-import { ENEMY_TYPES, HORIZON_Z } from "../config/constants.js";
+import { BRIDGE_HALF_W, ENEMY_TYPES, HORIZON_Z } from "../config/constants.js";
 import { audio } from "../core/audio.js";
 import { clamp, laneBounds, state } from "./state.js";
 
 let pairSeq = 1;
 let linkSeq = 1;
+
+function scaleRoadX(x) {
+  return x * 1.52;
+}
 
 export function nextPairId() {
   return pairSeq++;
@@ -59,9 +63,9 @@ export function spawnLinkedGatePair(leftSpec, rightSpec, zOffset = 0) {
 export function spawnPod(x, zOffset, rewardType, rewardArg, hp) {
   state.pods.push({
     kind: "pod",
-    x,
+    x: clamp(scaleRoadX(x), -(BRIDGE_HALF_W - 1.1), BRIDGE_HALF_W - 1.1),
     z: HORIZON_Z + zOffset,
-    radius: 0.72,
+    radius: 0.85,
     hp,
     maxHp: hp,
     rewardType,
@@ -76,8 +80,8 @@ export function spawnBarrier(lane, hp, zOffset = 0) {
   state.barriers.push({
     kind: "barrier",
     lane,
-    xMin: b.xMin + 0.12,
-    xMax: b.xMax - 0.12,
+    xMin: b.xMin + 0.14,
+    xMax: b.xMax - 0.14,
     xCenter: b.xCenter,
     z: HORIZON_Z + zOffset,
     hp,
@@ -86,13 +90,13 @@ export function spawnBarrier(lane, hp, zOffset = 0) {
   });
 }
 
-export function spawnEnemyAt(x, zOffset, type, hpMult = 1, extraZ = 0) {
+function pushEnemyAtWorldX(worldX, zOffset, type, hpMult = 1, extraZ = 0) {
   const def = ENEMY_TYPES[type];
   const hp = Math.round(def.hp * hpMult);
   state.enemies.push({
     kind: "enemy",
     type,
-    x,
+    x: worldX,
     z: HORIZON_Z + zOffset + extraZ,
     hp,
     maxHp: hp,
@@ -108,22 +112,30 @@ export function spawnEnemyAt(x, zOffset, type, hpMult = 1, extraZ = 0) {
   });
 }
 
+export function spawnEnemyAt(x, zOffset, type, hpMult = 1, extraZ = 0) {
+  const wx = clamp(scaleRoadX(x), -(BRIDGE_HALF_W - 0.72), BRIDGE_HALF_W - 0.72);
+  pushEnemyAtWorldX(wx, zOffset, type, hpMult, extraZ);
+}
+
 export function spawnEnemyLine(type, count, xCenter, span, hpMult = 1, zOffset = 0) {
+  const cx = scaleRoadX(xCenter);
+  const wideSpan = span * 1.55;
   for (let i = 0; i < count; i++) {
     const t = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
-    const x = clamp(xCenter + t * span, -2.8, 2.8);
-    spawnEnemyAt(x, zOffset + (i % 2) * 1.1, type, hpMult);
+    const x = clamp(cx + t * wideSpan, -(BRIDGE_HALF_W - 0.72), BRIDGE_HALF_W - 0.72);
+    pushEnemyAtWorldX(x, zOffset + (i % 2) * 1.1, type, hpMult);
   }
 }
 
 export function spawnEnemyGrid(type, count, rows, hpMult = 1, zOffset = 0) {
   const perRow = Math.ceil(count / rows);
+  const spreadHalf = BRIDGE_HALF_W - 1.05;
   let placed = 0;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < perRow && placed < count; c++) {
       const t = perRow === 1 ? 0 : (c / (perRow - 1)) * 2 - 1;
-      const x = t * 2.45 + (r % 2 === 1 ? 0.25 : -0.25);
-      spawnEnemyAt(clamp(x, -2.7, 2.7), zOffset + r * 2.6, type, hpMult);
+      const x = t * spreadHalf + (r % 2 === 1 ? 0.35 : -0.35);
+      pushEnemyAtWorldX(clamp(x, -(BRIDGE_HALF_W - 0.8), BRIDGE_HALF_W - 0.8), zOffset + r * 2.6, type, hpMult);
       placed++;
     }
   }
@@ -143,8 +155,8 @@ export function spawnBoss(cfg, hpScale = 1) {
     summon: cfg.summon,
     x: 0,
     z: 60,
-    targetZ: 24,
-    hitW: 2.35,
+    targetZ: 25,
+    hitW: 3.15,
     hitFlash: 0,
     attackTimer: 1.8,
     attackState: "idle",

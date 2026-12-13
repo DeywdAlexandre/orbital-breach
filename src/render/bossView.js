@@ -14,7 +14,7 @@ export function createBossView(scene, bossLight) {
   const mech = cloneModelInstance("enemy_mech");
   const meshEntries = [];
   if (mech) {
-    mech.scale.setScalar(2.15); // ~4.6m tall giant mech
+    mech.scale.setScalar(2.45); // ~5.3m tall giant mech
     mech.traverse((obj) => {
       if (!obj.isMesh) return;
       obj.material = obj.material.clone();
@@ -27,9 +27,9 @@ export function createBossView(scene, bossLight) {
   for (const side of [-1, 1]) {
     const pod = cloneModelInstance("turret_double");
     if (pod) {
-      pod.scale.setScalar(1.35);
+      pod.scale.setScalar(1.48);
       pod.rotation.y = 0; // face forward toward +Z (the player)
-      pod.position.set(side * 1.48, 3.35, 0.25);
+      pod.position.set(side * 1.68, 3.82, 0.25);
       pod.traverse((obj) => {
         if (obj.isMesh) meshEntries.push({ mesh: obj, origMat: obj.material, matName: "trim" });
       });
@@ -38,8 +38,8 @@ export function createBossView(scene, bossLight) {
   }
 
   const coreMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
-  const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), coreMat);
-  coreMesh.position.set(0, 2.38, 0.88);
+  const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), coreMat);
+  coreMesh.position.set(0, 2.7, 1.0);
   bossGroup.add(coreMesh);
 
   const coreFlareMat = new THREE.SpriteMaterial({
@@ -51,7 +51,7 @@ export function createBossView(scene, bossLight) {
     depthWrite: false
   });
   const coreFlare = new THREE.Sprite(coreFlareMat);
-  coreFlare.scale.set(3.0, 3.0, 1);
+  coreFlare.scale.set(3.4, 3.4, 1);
   coreFlare.position.copy(coreMesh.position);
   bossGroup.add(coreFlare);
 
@@ -88,7 +88,7 @@ export function createBossView(scene, bossLight) {
       depthWrite: false,
       side: THREE.DoubleSide
     });
-    const lanePlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 28), laneMat);
+    const lanePlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 32), laneMat);
     lanePlane.rotation.x = -Math.PI * 0.5;
     lanePlane.visible = false;
 
@@ -100,8 +100,8 @@ export function createBossView(scene, bossLight) {
       depthWrite: false
     });
     const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const outerCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1, 10), outerMat);
-    const innerCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1, 8), innerMat);
+    const outerCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.82, 1, 10), outerMat);
+    const innerCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.28, 1, 8), innerMat);
     outerCyl.visible = false;
     innerCyl.visible = false;
 
@@ -162,10 +162,10 @@ export function createBossView(scene, bossLight) {
       if (appliedTheme !== b.themeKey) applyTheme(b.themeKey);
 
       bossGroup.position.set(b.x, 0, -b.z);
-      bossLight.position.set(b.x, 3.4, -b.z + 2);
+      bossLight.position.set(b.x, 3.8, -b.z + 2);
       bossLight.intensity = b.attackState === "firing" ? 8.5 : (b.attackState === "warning" ? 4.8 : 2.6);
 
-      const corePulse = 2.6 + Math.sin(state.elapsed * 9) * 0.55 + (b.attackState === "warning" ? 1.2 : 0);
+      const corePulse = 2.9 + Math.sin(state.elapsed * 9) * 0.55 + (b.attackState === "warning" ? 1.2 : 0);
       coreFlare.scale.set(corePulse, corePulse, 1);
 
       const wantFlashing = b.hitFlash > 0.22;
@@ -204,7 +204,7 @@ export function createBossView(scene, bossLight) {
         const lw = lb.xMax - lb.xMin;
         h.lanePlane.visible = true;
         h.lanePlane.scale.set(lw, 1, 1);
-        h.lanePlane.position.set(lb.xCenter, 0.05, -12);
+        h.lanePlane.position.set(lb.xCenter, 0.05, -13);
 
         if (b.attackState === "warning") {
           h.laneMat.color.setHex(0xf59e0b);
@@ -215,7 +215,7 @@ export function createBossView(scene, bossLight) {
           h.laneMat.color.setHex(0xef4444);
           h.laneMat.opacity = 0.65;
 
-          beamStart.set(b.x, 2.38, -b.z + 0.8);
+          beamStart.set(b.x, 2.7, -b.z + 1.0);
           beamEnd.set(lb.xCenter, 0.65, 2.5);
           beamDir.subVectors(beamEnd, beamStart);
           const len = beamDir.length();

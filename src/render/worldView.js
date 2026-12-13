@@ -40,13 +40,11 @@ function paintGateTexture(canvas, ctx, g) {
   ctx.fillStyle = grad;
   ctx.fillRect(8, 8, W - 16, H - 16);
 
-  // Subtle horizontal scanlines
   ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
   for (let y = 14; y < H - 14; y += 12) {
     ctx.fillRect(10, y, W - 20, 2);
   }
 
-  // Neon frame
   ctx.strokeStyle = col.hex;
   ctx.lineWidth = 10;
   ctx.strokeRect(8, 8, W - 16, H - 16);
@@ -54,12 +52,11 @@ function paintGateTexture(canvas, ctx, g) {
   ctx.lineWidth = 3;
   ctx.strokeRect(16, 16, W - 32, H - 32);
 
-  // Main label
   const txt = formatGateLabel(g);
   const longTxt = txt.length > 5;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `900 ${longTxt ? 78 : 132}px system-ui, -apple-system, sans-serif`;
+  ctx.font = `900 ${longTxt ? 82 : 142}px system-ui, -apple-system, sans-serif`;
   ctx.shadowColor = col.hex;
   ctx.shadowBlur = 22;
   ctx.fillStyle = "#ffffff";
@@ -67,14 +64,14 @@ function paintGateTexture(canvas, ctx, g) {
   ctx.shadowBlur = 0;
 
   if (g.linkId > 0) {
-    ctx.font = "800 28px system-ui, sans-serif";
+    ctx.font = "800 30px system-ui, sans-serif";
     ctx.fillStyle = "#fde68a";
     ctx.fillText("🔗 ELO", W * 0.5, 44);
   }
 
   if (g.shootable) {
     const ratio = clamp(g.chargePool / Math.max(1, g.dmgPerStep), 0, 1);
-    ctx.font = "800 27px system-ui, sans-serif";
+    ctx.font = "800 28px system-ui, sans-serif";
     ctx.fillStyle = "#e0f2fe";
     ctx.fillText(`🎯 ATIRE (+${g.step})`, W * 0.5, H * 0.72);
 
@@ -96,19 +93,30 @@ export function createWorldView(scene) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x0f1f36, metalness: 0.78, roughness: 0.34 });
   const hitFlashMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef3c7, emissiveIntensity: 1.5 });
-  const pillarGeo = new THREE.BoxGeometry(0.24, 2.55, 0.32);
 
-  // Gates pool
+  // Gates pool backed by Sculta gate_portal.glb + dynamic emitter tinting
   const gates = [];
   for (let i = 0; i < GATE_POOL; i++) {
     const group = new THREE.Group();
-    const pL = new THREE.Mesh(pillarGeo, pillarMat);
-    const pR = new THREE.Mesh(pillarGeo, pillarMat);
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(1, 0.22, 0.36), pillarMat);
-    const stripMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const topStrip = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.4), stripMat);
+    const portal = cloneModelInstance("gate_portal");
+    const stripMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 2.1,
+      roughness: 0.22,
+      metalness: 0.15
+    });
+
+    if (portal) {
+      const stripNode = portal.getObjectByName("emitter_strip");
+      if (stripNode) {
+        stripNode.traverse((obj) => {
+          if (obj.isMesh) obj.material = stripMat;
+        });
+      }
+      group.add(portal);
+    }
 
     const texCanvas = document.createElement("canvas");
     texCanvas.width = 512;
@@ -117,20 +125,20 @@ export function createWorldView(scene) {
     const tex = new THREE.CanvasTexture(texCanvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     const panelMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(1, 2.18), panelMat);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(1, 2.16), panelMat);
 
-    group.add(pL, pR, lintel, topStrip, panel);
+    group.add(panel);
     group.visible = false;
     root.add(group);
-    gates.push({ group, pL, pR, lintel, topStrip, stripMat, panel, panelMat, texCanvas, texCtx, tex, cacheKey: "" });
+    gates.push({ group, portal, stripMat, panel, panelMat, texCanvas, texCtx, tex, cacheKey: "" });
   }
 
   // Linked gate horizontal plasma tethers
   const links = [];
   for (let i = 0; i < LINK_POOL; i++) {
     const m = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.06, 1, 8),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.9 })
+      new THREE.CylinderGeometry(0.075, 0.075, 1, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.92 })
     );
     m.rotation.z = Math.PI * 0.5;
     m.visible = false;
@@ -145,25 +153,25 @@ export function createWorldView(scene) {
     const crate = cloneModelInstance("lootbox");
     const crateMeshes = [];
     if (crate) {
-      crate.scale.setScalar(1.22);
+      crate.scale.setScalar(1.38);
       crate.position.y = 0.08;
       crate.traverse((o) => { if (o.isMesh) crateMeshes.push({ mesh: o, origMat: o.material }); });
       group.add(crate);
     }
     const baseMat = new THREE.MeshBasicMaterial({
-      map: assets.vfx.ring, color: 0xf59e0b, transparent: true, opacity: 0.8,
+      map: assets.vfx.ring, color: 0xf59e0b, transparent: true, opacity: 0.85,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
     });
-    const baseRing = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), baseMat);
+    const baseRing = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 2.55), baseMat);
     baseRing.rotation.x = -Math.PI * 0.5;
     baseRing.position.y = 0.04;
     const flareMat = new THREE.SpriteMaterial({
-      map: assets.vfx.flare, color: 0xf59e0b, transparent: true, opacity: 0.85,
+      map: assets.vfx.flare, color: 0xf59e0b, transparent: true, opacity: 0.88,
       blending: THREE.AdditiveBlending, depthWrite: false
     });
     const flare = new THREE.Sprite(flareMat);
-    flare.scale.set(1.6, 1.6, 1);
-    flare.position.y = 1.4;
+    flare.scale.set(1.85, 1.85, 1);
+    flare.position.y = 1.55;
 
     group.add(baseRing, flare);
     group.visible = false;
@@ -185,8 +193,8 @@ export function createWorldView(scene) {
     const beams = [];
     for (let r = 0; r < 4; r++) {
       const y = 0.34 + r * 0.3;
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6), beamCoreMat);
-      const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1, 8), beamGlowMat);
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6), beamCoreMat);
+      const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1, 8), beamGlowMat);
       core.rotation.z = Math.PI * 0.5;
       glow.rotation.z = Math.PI * 0.5;
       core.position.y = y;
@@ -201,7 +209,6 @@ export function createWorldView(scene) {
 
   return {
     update() {
-      // Update gates
       let linkIdx = 0;
       const seenLinks = new Set();
       for (let i = 0; i < GATE_POOL; i++) {
@@ -213,25 +220,22 @@ export function createWorldView(scene) {
         const g = state.gates[i];
         slot.group.visible = true;
 
-        const w = Math.max(1.4, g.xMax - g.xMin);
+        const w = Math.max(1.8, g.xMax - g.xMin);
         const col = gateColors(g);
-        const riseY = g.dissolved ? (1 - g.dissolveAlpha) * 1.4 : 0;
+        const riseY = g.dissolved ? (1 - g.dissolveAlpha) * 1.6 : 0;
         const pulseScale = 1 + g.pulse * 0.065;
 
         slot.group.position.set(g.xCenter, riseY, -g.z);
         slot.group.scale.set(pulseScale, pulseScale, 1);
 
-        const halfW = w * 0.5 - 0.14;
-        slot.pL.position.set(-halfW, 1.27, 0);
-        slot.pR.position.set(halfW, 1.27, 0);
-        slot.lintel.scale.x = w;
-        slot.lintel.position.set(0, 2.52, 0);
-        slot.topStrip.scale.x = w - 0.1;
-        slot.topStrip.position.set(0, 2.66, 0);
+        if (slot.portal) {
+          slot.portal.scale.set(w / 5.04, 1, 1);
+        }
         slot.stripMat.color.setHex(col.num);
+        slot.stripMat.emissive.setHex(col.num);
 
-        slot.panel.scale.x = w - 0.34;
-        slot.panel.position.set(0, 1.24, 0);
+        slot.panel.scale.x = w - 0.72;
+        slot.panel.position.set(0, 1.32, 0);
         slot.panelMat.opacity = clamp(g.dissolveAlpha, 0, 1);
 
         const chargeBucket = g.shootable ? Math.floor((g.chargePool / Math.max(1, g.dmgPerStep)) * 24) : 0;
@@ -248,17 +252,16 @@ export function createWorldView(scene) {
             seenLinks.add(g.linkId);
             const leftG = g.xCenter < twin.xCenter ? g : twin;
             const rightG = g.xCenter < twin.xCenter ? twin : g;
-            const span = Math.max(0.2, rightG.xMin - leftG.xMax + 0.3);
+            const span = Math.max(0.25, rightG.xMin - leftG.xMax + 0.35);
             const linkMesh = links[linkIdx++];
             linkMesh.visible = true;
             linkMesh.scale.y = span;
-            linkMesh.position.set((leftG.xMax + rightG.xMin) * 0.5, 2.52, -g.z);
+            linkMesh.position.set((leftG.xMax + rightG.xMin) * 0.5, 2.66, -g.z);
           }
         }
       }
       for (let i = linkIdx; i < LINK_POOL; i++) links[i].visible = false;
 
-      // Update pods
       for (let i = 0; i < POD_POOL; i++) {
         const slot = pods[i];
         if (i >= state.pods.length) {
@@ -290,7 +293,6 @@ export function createWorldView(scene) {
         }
       }
 
-      // Update laser barriers
       const pulseR = 0.85 + Math.sin(state.elapsed * 16) * 0.35;
       for (let i = 0; i < BARRIER_POOL; i++) {
         const slot = barriers[i];

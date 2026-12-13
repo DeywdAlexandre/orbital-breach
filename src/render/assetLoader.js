@@ -10,16 +10,12 @@ const MODEL_SPECS = {
   enemy_trooper: { file: "enemy_trooper.glb", fitHeight: 1.52, facingY: 0, anchor: "bottom", poseClip: "CharacterArmature|Run" },
   enemy_mech: { file: "enemy_mech.glb", fitHeight: 2.18, facingY: 0, anchor: "bottom", poseClip: "CharacterArmature|Run" },
   enemy_bomber: { file: "enemy_bomber.glb", fitHeight: 1.18, facingY: 0, anchor: "center", poseClip: "CharacterArmature|Run" },
-  lootbox: { file: "lootbox.glb", fitHeight: 1.05, facingY: 0, anchor: "bottom" },
+  lootbox: { file: "lootbox.glb", fitHeight: 1.08, facingY: 0, anchor: "bottom" },
   turret_double: { file: "turret_double.glb", fitHeight: 0.72, facingY: Math.PI, anchor: "center" },
-  street_light: { file: "street_light.glb", fitHeight: 3.4, facingY: 0, anchor: "bottom" },
-  rail_long: { file: "rail_long.glb", fitHeight: 0.64, facingY: 0, anchor: "bottom" },
-  support_long: { file: "support_long.glb", fitHeight: 5.5, facingY: 0, anchor: "top" },
-  sign_hazard: { file: "sign_hazard.glb", fitHeight: 1.0, facingY: 0, anchor: "bottom" },
-  sign_neon: { file: "sign_neon.glb", fitHeight: 1.0, facingY: 0, anchor: "bottom" },
-  antenna: { file: "antenna.glb", fitHeight: 1.65, facingY: 0, anchor: "bottom" },
-  floor_tile: { file: "floor_tile.glb", fitHeight: 0.34, facingY: 0, anchor: "top" },
-  laser_emitter: { file: "laser_emitter.glb", fitHeight: 1.45, facingY: 0, anchor: "bottom" }
+  laser_emitter: { file: "laser_emitter.glb", fitHeight: 1.45, facingY: 0, anchor: "bottom" },
+  highway_segment: { file: "sculta_highway_segment.glb", preserveScale: true, preserveMaterials: true },
+  highway_pylon: { file: "sculta_highway_pylon.glb", preserveScale: true, preserveMaterials: true },
+  gate_portal: { file: "sculta_gate_portal.glb", preserveScale: true, preserveMaterials: true }
 };
 
 const VFX_SPECS = {
@@ -39,7 +35,7 @@ export const assets = {
   loaded: false
 };
 
-function stripLightsAndConfigureMeshes(root) {
+function stripLightsAndConfigureMeshes(root, spec) {
   const toRemove = [];
   root.traverse((obj) => {
     if (obj.isLight) {
@@ -52,7 +48,7 @@ function stripLightsAndConfigureMeshes(root) {
       if (obj.isSkinnedMesh) {
         obj.frustumCulled = false;
       }
-      if (obj.material) {
+      if (!spec.preserveMaterials && obj.material) {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
           if (m.metalness !== undefined) m.metalness = Math.min(0.82, Math.max(0.15, m.metalness));
@@ -68,7 +64,20 @@ function stripLightsAndConfigureMeshes(root) {
 
 function normalizeModel(gltf, spec) {
   const raw = gltf.scene;
-  stripLightsAndConfigureMeshes(raw);
+  stripLightsAndConfigureMeshes(raw, spec);
+
+  if (spec.preserveScale) {
+    raw.rotation.y = spec.facingY || 0;
+    raw.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(raw);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    return {
+      scene: raw,
+      animations: gltf.animations || [],
+      size
+    };
+  }
 
   if (spec.hideExtraWeapons) {
     for (const wName of ["Pistol", "SMG", "Sniper"]) {

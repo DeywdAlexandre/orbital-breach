@@ -23,7 +23,7 @@ export function fireSquadVolley(w) {
   const streams = Math.min(p.squadCount, maxVisualStreams);
   const dmgScale = p.squadCount / streams;
   const perBoltDamage = w.damage * p.damageMult * dmgScale;
-  const widthSpan = Math.min(1.5, 0.22 * (streams - 1));
+  const widthSpan = Math.min(2.35, 0.28 * (streams - 1));
 
   p.recoil = 1;
   for (let s = 0; s < streams; s++) {
@@ -214,7 +214,7 @@ export function applyAoeBlast(cx, cz, radius, dmg) {
       }
     }
   }
-  if (state.boss && state.phase === "boss" && Math.hypot(state.boss.x - cx, state.boss.z - cz) <= radius + 2.2) {
+  if (state.boss && state.phase === "boss" && Math.hypot(state.boss.x - cx, state.boss.z - cz) <= radius + 2.8) {
     damageBoss(dmg * 0.65);
   }
 }

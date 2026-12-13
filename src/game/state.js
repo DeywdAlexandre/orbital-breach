@@ -1,4 +1,4 @@
-import { BRIDGE_SPEED_BASE, WEAPONS } from "../config/constants.js";
+import { BRIDGE_HALF_W, BRIDGE_SPEED_BASE, WEAPONS } from "../config/constants.js";
 import { SECTORS } from "../config/sectors.js";
 
 let currentAppMode = "menu";
@@ -31,9 +31,11 @@ export function roundRect(c, x, y, w, h, r) {
 }
 
 export function laneBounds(lane) {
-  if (lane === "left") return { xMin: -3.22, xMax: -0.1, xCenter: -1.66 };
-  if (lane === "right") return { xMin: 0.1, xMax: 3.22, xCenter: 1.66 };
-  return { xMin: -1.65, xMax: 1.65, xCenter: 0 };
+  const edge = BRIDGE_HALF_W - 0.22; // 5.18m on a 5.4m half-width bridge
+  const gap = 0.14;
+  if (lane === "left") return { xMin: -edge, xMax: -gap, xCenter: -(edge + gap) * 0.5 };
+  if (lane === "right") return { xMin: gap, xMax: edge, xCenter: (edge + gap) * 0.5 };
+  return { xMin: -2.55, xMax: 2.55, xCenter: 0 };
 }
 
 export const state = {

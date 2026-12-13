@@ -18,9 +18,9 @@ function computeFormationOffsets(visibleCount) {
 
   let row = 1;
   while (coords.length < visibleCount) {
-    const rowCols = Math.min(5, row + 2);
-    const zBack = -row * 0.68;
-    const width = (rowCols - 1) * 0.64;
+    const rowCols = Math.min(6, row + 2);
+    const zBack = -row * 0.72;
+    const width = (rowCols - 1) * 0.78;
     for (let c = 0; c < rowCols && coords.length < visibleCount; c++) {
       const frac = rowCols === 1 ? 0 : (c / (rowCols - 1)) * 2 - 1;
       coords.push({ ox: frac * width * 0.5, oz: zBack });
@@ -218,7 +218,7 @@ export function createSquadView(scene) {
         s.mixer.update(dt * animRate * s.speedMul);
 
         const off = formation[i];
-        const sx = clamp(p.x + off.ox, -BRIDGE_HALF_W + 0.5, BRIDGE_HALF_W - 0.5);
+        const sx = clamp(p.x + off.ox, -(BRIDGE_HALF_W - 0.65), BRIDGE_HALF_W - 0.65);
         const sz = -off.oz + recoilZ;
         const unitScale = i === 0 ? 1.04 : 0.94;
         s.model.scale.setScalar(unitScale);

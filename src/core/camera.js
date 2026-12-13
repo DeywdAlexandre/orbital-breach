@@ -36,17 +36,17 @@ export function resizeCanvas() {
   threeCam.aspect = aspect;
 
   if (aspect < 0.85) {
-    threeCam.fov = clampVal(48 / Math.pow(aspect, 0.42), 54, 68);
-    cam.y = 7.7;
-    cam.z = 12.2;
+    threeCam.fov = clampVal(58 / Math.pow(aspect, 0.27), 66, 73);
+    cam.y = 10.6;
+    cam.z = 16.8;
   } else if (aspect < 1.1) {
-    threeCam.fov = 52;
-    cam.y = 7.1;
-    cam.z = 11.2;
+    threeCam.fov = 56;
+    cam.y = 9.2;
+    cam.z = 14.8;
   } else {
-    threeCam.fov = 48;
-    cam.y = 6.7;
-    cam.z = 10.4;
+    threeCam.fov = 52;
+    cam.y = 8.4;
+    cam.z = 13.8;
   }
 
   threeCam.updateProjectionMatrix();
@@ -59,7 +59,7 @@ export function resizeCanvas() {
 
 export function syncThreeCamera() {
   threeCam.position.set(cam.x + cam.shakeX, cam.y + cam.shakeY, cam.z);
-  lookTarget.set(cam.x * 0.55, 1.0, -18);
+  lookTarget.set(cam.x * 0.45, 1.0, -22);
   threeCam.lookAt(lookTarget);
   threeCam.updateMatrixWorld();
 }
