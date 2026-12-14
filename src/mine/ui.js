@@ -1,3 +1,4 @@
+import { computeBottleneck } from "./bottleneck.js";
 import { audio } from "../core/audio.js";
 import { persistSave, save } from "../core/storage.js";
 import {
@@ -334,6 +335,7 @@ function renderElevatorTab() {
       ${[1, 5, "max"].map((m) => `<button type="button" class="mn-mult-btn ${buyMode === m ? "active" : ""}" data-mult="${m}">${m === "max" ? "MAX" : `×${m}`}</button>`).join("")}
     </div>
   </div>
+  <div class="mn-bottleneck-bar">${computeBottleneck(mineSave, mineSim).text}</div>
   <div class="mn-card-list">
     <div class="mn-card">
       <div class="mn-card-info" data-jump-surface="1">

@@ -350,6 +350,7 @@ function updateShafts(dt) {
     sh.visualFaceX += (sh.faceX - sh.visualFaceX) * Math.min(1, dt * 8.5);
     if (sh.wallShake > 0) sh.wallShake = Math.max(0, sh.wallShake - dt * 4.5);
     if (sh.tapBoostTimer > 0) sh.tapBoostTimer = Math.max(0, sh.tapBoostTimer - dt);
+    else sh.tapCombo = 0;
     if (sh.seismicTimer > 0) sh.seismicTimer = Math.max(0, sh.seismicTimer - dt);
 
     if (sh.overheated) {
@@ -955,10 +956,18 @@ export function tapShaft(idx) {
   sh.storedKg += gotKg;
   sh.storedValue += gotKg * stats.unitVal;
   sh.tapBoostTimer = 2.2;
+  sh.tapCombo = Math.min(5, (sh.tapCombo || 0) + 1);
   sh.wallShake = 1.0;
+  if (sh.tapCombo >= 3) {
+    const extra = extractFromShaft(sh, st, stats, wanted * 0.25 * (sh.tapCombo - 2));
+    if (extra > 0) {
+      sh.storedKg += extra;
+      sh.storedValue += extra * stats.unitVal;
+    }
+  }
   audio.playPickaxe();
   pushMineEvent("spark", sh.faceX - 0.2, sh.y + 1.0, 0.25, layer.isBlocked ? 0xfb7185 : st.emissiveHex);
-  pushMinePopup(sh.faceX - 1.1, sh.y + 2.2, 0.4, `⛏ +${formatMoney(gotKg * stats.unitVal)}`, "#fbbf24");
+  pushMinePopup(sh.faceX - 1.1, sh.y + 2.2, 0.4, `⛏ +${formatMoney(gotKg * stats.unitVal)}${sh.tapCombo >= 3 ? ` ×${sh.tapCombo}` : ""}`, "#fbbf24");
   if (sh.overheated) {
     pushMinePopup(sh.faceX - 1.0, sh.y + 2.75, 0.45, "🔥 SUPERAQUECEU! 4.5s", "#fb7185");
   }
